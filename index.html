@@ -86,6 +86,21 @@
     <div style="font-size:0.9rem;" id="capitalSummary">-</div>
   </div>
 
+  <div class="card">
+    <div class="card-hdr">
+      <b>🧪 策略模擬器（使用當前週期真實 K 線）</b>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+      <div class="field" style="margin:0;"><label>起始本金 (HKD)</label><input type="number" id="simCap" value="1000000" step="10000" /></div>
+      <div class="field" style="margin:0;"><label>單筆風險 (%)</label><input type="number" id="simRisk" value="1.0" step="0.1" /></div>
+      <div class="field" style="margin:0;"><label>最低盈虧比 (R:R)</label><input type="number" id="simRR" value="2.0" step="0.5" /></div>
+      <div class="field" style="margin:0;"><label>模擬天數 (日)</label><input type="number" id="simDays" value="10" min="1" max="365" /></div>
+      <div class="field" style="margin:0;grid-column:1 / -1;"><label>開始日期</label><input type="date" id="simStart" /></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="runMobileSim()">▶️ 執行模擬</button>
+    <div id="simResult" class="sub" style="margin-top:10px;font-size:0.88rem;">設定參數後按「執行模擬」查看結果。</div>
+  </div>
+
   <!-- LocalStorage Settings Modal -->
   <div class="modal" id="settingsModal">
     <div class="modal-box">
@@ -199,6 +214,66 @@
     a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
     a.download = 'xau_lab_local_backup.json';
     a.click();
+  }
+
+  function runMobileSim() {
+    if (!mtfData || !mtfData.timeframes[currentTF]) return;
+    const d = mtfData.timeframes[currentTF];
+    const bars = d.bars || [];
+    const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
+    if (bars.length < 10) {
+      document.getElementById('simResult').innerText = '⚠️ K 線數據不足，無法模擬。';
+      return;
+    }
+    const cap0 = parseFloat(document.getElementById('simCap').value) || 1000000;
+    const riskPct = (parseFloat(document.getElementById('simRisk').value) || 1.0) / 100.0;
+    const rr = parseFloat(document.getElementById('simRR').value) || 2.0;
+    const days = parseInt(document.getElementById('simDays').value) || 10;
+    const startStr = document.getElementById('simStart').value;
+    const startTs = startStr ? Math.floor(new Date(startStr + 'T00:00:00Z').getTime() / 1000) : bars[0].time;
+    const endTs = startTs + days * 86400;
+
+    let eq = cap0, peak = cap0, mdd = 0, trades = 0, wins = 0;
+    let i = 0;
+    while (i < bars.length - 2) {
+      const b = bars[i];
+      if (b.time < startTs) { i++; continue; }
+      if (b.time > endTs) break;
+      const e20 = emaMap.get(b.time);
+      if (!e20) { i++; continue; }
+      // Entry: Next Open when Close > 20 EMA & bullish bar
+      if (b.close > e20 && b.close > b.open) {
+        const entry = bars[i + 1].open;
+        const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
+        const sl = entry - slDist;
+        const tp = entry + rr * slDist;
+        let exitR = 0, j = i + 1;
+        for (; j < Math.min(i + 20, bars.length); j++) {
+          if (bars[j].low <= sl) { exitR = -1.0; break; }
+          if (bars[j].high >= tp) { exitR = rr; break; }
+        }
+        if (exitR === 0) {
+          const lastC = bars[Math.min(j, bars.length - 1)].close;
+          exitR = (lastC - entry) / slDist;
+        }
+        eq += eq * riskPct * exitR;
+        trades++;
+        if (exitR > 0) wins++;
+        if (eq > peak) peak = eq;
+        const dd = (eq - peak) / peak * 100.0;
+        if (dd < mdd) mdd = dd;
+        i = j + 1;
+      } else {
+        i++;
+      }
+    }
+    const net = eq - cap0;
+    const retPct = (net / cap0 * 100.0).toFixed(2);
+    const wr = trades > 0 ? (wins / trades * 100.0).toFixed(1) : '0.0';
+    document.getElementById('simResult').innerHTML =
+      `週期：<b>${currentTF}</b> ｜ 總交易：<b>${trades} 筆</b> ｜ 勝率：<b>${wr}%</b><br>` +
+      `淨賺／蝕：<b style="color:${net>=0?'#34d399':'#f87171'};">HK$${Math.round(net).toLocaleString()} (${net>=0?'+':''}${retPct}%)</b><br>` +
+      `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ 最大回撤 MDD：<b>${mdd.toFixed(2)}%</b>`;
   }
 
   initChart();
