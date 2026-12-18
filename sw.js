@@ -1,9 +1,9 @@
-const CACHE_NAME = 'xau-lab-v1';
+const CACHE_NAME = 'xau-lab-v2';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  'https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js'
+  'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'
 ];
 const NETWORK_FIRST = ['./', './index.html', './xau_mtf_data.json'];
 
