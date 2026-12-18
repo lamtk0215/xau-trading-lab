@@ -197,11 +197,18 @@
     if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: '#f59e0b', lineWidth: 1, lineStyle: 0, title: '失效位' }));
     chart.timeScale().fitContent();
 
-    document.getElementById('tfTitle').innerText = `${item.symbol}｜${currentTF} 策略判斷`;
+    const isSniper = (currentTF === '30m' || currentTF === '15m');
+    const pbBadge = isSniper ? '⚡ Playbook V1.1（短線狙擊）' : '📘 Playbook V2.4（長中線核心）';
+    document.getElementById('tfTitle').innerText = `${item.symbol}｜${currentTF} ${pbBadge}`;
     const vb = document.getElementById('verdictBadge');
     vb.innerText = d.verdict;
     vb.className = 'badge ' + (d.verdict === 'LONG' ? 'b-long' : d.verdict === 'SHORT' ? 'b-short' : 'b-wait');
-    document.getElementById('macroDir').innerText = d.macro_direction || 'RANGE';
+    if (isSniper) {
+      const alignedTxt = d.htf_gr06_aligned ? '✅ 已對齊' : '🚫 禁止獨立開倉';
+      document.getElementById('macroDir').innerText = `4H GR-06 對齊：${alignedTxt} ｜ 07:00–19:00 UTC / 成本<=0.03%`;
+    } else {
+      document.getElementById('macroDir').innerText = `${d.macro_direction || 'RANGE'} ｜ V2.4: +2.0R平50%+BE`;
+    }
     document.getElementById('scoutInfo').innerText = `專責代理：${item.scout} ｜ Wyckoff：${d.wyckoff} ｜ Setup：${d.setup}`;
     document.getElementById('reasonText').innerText = d.reason;
     document.getElementById('levelsText').innerText = `支持：${d.support} ｜ 阻力：${d.resistance} ｜ 失效位：${d.invalidation}`;

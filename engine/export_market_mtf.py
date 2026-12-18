@@ -95,7 +95,8 @@ def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_
     return add_indicators(out)
 
 
-def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool = False) -> dict:
+def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool = False, htf_aligned: bool = False) -> dict:
+    pb_src = "Playbook V2.4（4H/1D 長中線核心）" if tf_name in ("1D", "4H", "1H") else "Playbook V1.1（30m/15m 短線狙擊觸發器）"
     if df is None or df.empty or len(df) < 25:
         return {
             "bars": [],
@@ -108,6 +109,8 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
             "verdict": "WAIT",
             "reason": "數據不足",
             "macro_direction": macro_dir,
+            "playbook_source": pb_src,
+            "htf_gr06_aligned": htf_aligned,
         }
     sub = df.tail(110).copy()
     c = sub["Close"]
@@ -165,6 +168,8 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
         "verdict": verdict,
         "reason": reason,
         "macro_direction": macro_dir,
+        "playbook_source": pb_src,
+        "htf_gr06_aligned": htf_aligned,
     }
 
 
@@ -200,12 +205,15 @@ def export_all_markets() -> dict:
                 elif px1d < float(df_1d["EMA200"].iloc[-1]):
                     macro_dir = "BEARISH"
 
+            h4_comp = bool(df_4h["ATR5"].iloc[-1] < df_4h["ATR20"].iloc[-1]) if (not df_4h.empty and "ATR5" in df_4h.columns) else False
+            htf_aligned = bool(macro_dir == "BULLISH" and h4_comp)
+
             tfs = {
-                "15m": _tf_payload(df_15m, "15m", macro_dir, is_crypto),
-                "30m": _tf_payload(df_30m, "30m", macro_dir, is_crypto),
-                "1H": _tf_payload(df_1h, "1H", macro_dir, is_crypto),
-                "4H": _tf_payload(df_4h, "4H", macro_dir, is_crypto),
-                "1D": _tf_payload(df_1d, "1D", macro_dir, is_crypto),
+                "15m": _tf_payload(df_15m, "15m", macro_dir, is_crypto, htf_aligned),
+                "30m": _tf_payload(df_30m, "30m", macro_dir, is_crypto, htf_aligned),
+                "1H": _tf_payload(df_1h, "1H", macro_dir, is_crypto, htf_aligned),
+                "4H": _tf_payload(df_4h, "4H", macro_dir, is_crypto, htf_aligned),
+                "1D": _tf_payload(df_1d, "1D", macro_dir, is_crypto, htf_aligned),
             }
             if tfs["1D"]["verdict"] in ("LONG", "SHORT") or tfs["4H"]["verdict"] in ("LONG", "SHORT"):
                 opportunities.append(
