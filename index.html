@@ -200,14 +200,24 @@
   }
 
   initChart();
-  fetch('./xau_mtf_data.json')
-    .then(r => r.json())
+  fetch('./xau_mtf_data.json?t=' + Date.now())
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status} (${r.statusText})`);
+      return r.json();
+    })
     .then(data => {
       mtfData = data;
       document.getElementById('updatedAt').innerText = `更新：${data.updated_at}`;
+      const tfBars = (data.timeframes && data.timeframes[currentTF] && data.timeframes[currentTF].bars) || [];
+      if (tfBars.length === 0) {
+        document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">⚠️ ${currentTF} 週期無 K 線數據 (bars=0)</div>`;
+      }
       renderTF();
     })
-    .catch(() => { document.getElementById('updatedAt').innerText = '無法載入 xau_mtf_data.json'; });
+    .catch(err => {
+      document.getElementById('updatedAt').innerText = '載入失敗';
+      document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">❌ 無法載入 xau_mtf_data.json：${err.message}</div>`;
+    });
 </script>
 </body>
 </html>

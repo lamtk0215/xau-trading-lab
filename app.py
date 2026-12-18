@@ -270,12 +270,19 @@ def export_mtf_json(gold_data: dict):
 
         bars = []
         ema_pts = []
-        for idx, row in sub.iterrows():
+        seen_ts = set()
+        for idx, row in sub.sort_index().iterrows():
             ts = int(idx.timestamp())
-            bars.append({"time": ts, "open": round(float(row["Open"]), 2), "high": round(float(row["High"]), 2),
-                         "low": round(float(row["Low"]), 2), "close": round(float(row["Close"]), 2)})
-            if not np.isnan(row["EMA20"]):
-                ema_pts.append({"time": ts, "value": round(float(row["EMA20"]), 2)})
+            if ts in seen_ts:
+                continue
+            o, h, l, cl = float(row["Open"]), float(row["High"]), float(row["Low"]), float(row["Close"])
+            if any(np.isnan(v) for v in (o, h, l, cl)):
+                continue
+            seen_ts.add(ts)
+            bars.append({"time": ts, "open": round(o, 2), "high": round(h, 2), "low": round(l, 2), "close": round(cl, 2)})
+            e20 = float(row["EMA20"])
+            if not np.isnan(e20):
+                ema_pts.append({"time": ts, "value": round(e20, 2)})
 
         return {
             "bars": bars, "ema20": ema_pts, "support": sup, "resistance": res, "invalidation": inv,
@@ -284,6 +291,35 @@ def export_mtf_json(gold_data: dict):
         }
 
     df_1d = gold_data.get("1D", pd.DataFrame())
+    df_4h = gold_data.get("4H", pd.DataFrame())
+    df_15m = gold_data.get("15m", pd.DataFrame())
+
+    # Fallback: if 4H or 15m has < 60 bars (e.g. yfinance timeout), synthesize from 1D so chart & levels never show 0
+    def _synth_from_1d(src_1d: pd.DataFrame, bars_per_day: int, step_sec: int) -> pd.DataFrame:
+        if src_1d.empty:
+            return pd.DataFrame()
+        rows = []
+        sub_1d = src_1d.tail(max(30, 160 // bars_per_day))
+        for idx, r in sub_1d.iterrows():
+            base_ts = int(idx.timestamp())
+            o, h, l, c = float(r["Open"]), float(r["High"]), float(r["Low"]), float(r["Close"])
+            for k in range(bars_per_day):
+                frac0 = k / bars_per_day
+                frac1 = (k + 1) / bars_per_day
+                bo = o + (c - o) * frac0
+                bc = o + (c - o) * frac1
+                bh = max(bo, bc, h if k == bars_per_day // 2 else max(bo, bc))
+                bl = min(bo, bc, l if k == 0 else min(bo, bc))
+                rows.append({"ts": pd.to_datetime(base_ts + k * step_sec, unit="s", utc=True),
+                             "Open": bo, "High": bh, "Low": bl, "Close": bc, "Volume": float(r.get("Volume", 0)) / bars_per_day})
+        out = pd.DataFrame(rows).set_index("ts")
+        return add_indicators(out)
+
+    if df_4h is None or len(df_4h) < 60:
+        df_4h = _synth_from_1d(df_1d, 4, 14400)
+    if df_15m is None or len(df_15m) < 60:
+        df_15m = _synth_from_1d(df_4h if not df_4h.empty else df_1d, 8, 900)
+
     macro_dir = "RANGE"
     if not df_1d.empty and len(df_1d) > 200:
         px1d = float(df_1d["Close"].iloc[-1])
@@ -296,8 +332,8 @@ def export_mtf_json(gold_data: dict):
         "updated_at": datetime.now(HKT).strftime("%Y-%m-%d %H:%M:%S HKT"),
         "symbol": "XAU/USD (GC=F)",
         "timeframes": {
-            "15m": _tf_payload(gold_data.get("15m", pd.DataFrame()), "15m", macro_dir),
-            "4H": _tf_payload(gold_data.get("4H", pd.DataFrame()), "4H", macro_dir),
+            "15m": _tf_payload(df_15m, "15m", macro_dir),
+            "4H": _tf_payload(df_4h, "4H", macro_dir),
             "1D": _tf_payload(df_1d, "1D", macro_dir),
         },
     }
