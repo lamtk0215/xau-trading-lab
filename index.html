@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="XAU Lab" />
   <meta name="theme-color" content="#0f172a" />
-  <title>XAU Lab｜黃金多時間框架 PWA</title>
+  <title>Multi-Asset Trading Lab｜多資產決策 PWA</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
@@ -21,41 +21,52 @@
     body {
       margin: 0; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
-      padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+      padding: calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
     }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    h1 { font-size: 1.2rem; margin: 0; color: var(--accent); }
-    .sub { font-size: 0.78rem; color: var(--muted); }
-    .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); }
+    .sub { font-size: 0.76rem; color: var(--muted); }
+    .sel-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-bottom: 10px; }
+    select {
+      width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 0.88rem; font-weight: 600;
+    }
+    .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
     .seg button {
       flex: 1; background: transparent; border: none; color: var(--muted);
-      padding: 8px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+      padding: 7px 2px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
     }
     .seg button.active { background: var(--accent); color: #0f172a; }
-    #chart { width: 100%; height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 12px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .badge { padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    #chart { width: 100%; height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+    .badge { padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
     .b-long { background: rgba(16,185,129,0.2); color: #34d399; }
     .b-wait { background: rgba(245,158,11,0.2); color: #fbbf24; }
     .b-short { background: rgba(239,68,68,0.2); color: #f87171; }
-    .btn { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+    .btn { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 11px; border-radius: 8px; font-size: 0.82rem; cursor: pointer; }
     .btn-primary { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
     .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; padding: 20px; overflow-y: auto; }
     .modal.open { display: flex; align-items: center; justify-content: center; }
     .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
-    .field input { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    .field { margin-bottom: 8px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 3px; }
+    .field input { width: 100%; padding: 7px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    .opp-pill { display: inline-block; margin: 3px 4px 0 0; padding: 4px 8px; border-radius: 8px; font-size: 0.78rem; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
   </style>
 </head>
 <body>
   <div class="topbar">
     <div>
-      <h1>🥇 XAU Lab</h1>
+      <h1>🌐 Multi-Asset Lab</h1>
       <div class="sub" id="updatedAt">載入中...</div>
     </div>
     <button class="btn" onclick="openModal()">⚙️ 本機資金設定</button>
+  </div>
+
+  <div class="sel-row">
+    <select id="catSelect" onchange="onCategoryChange()"></select>
+    <select id="symSelect" onchange="renderCurrent()"></select>
   </div>
 
   <div class="seg">
@@ -68,14 +79,19 @@
 
   <div id="chart"></div>
 
-  <div class="card" id="strategyCard">
+  <div class="card">
     <div class="card-hdr">
       <div><b id="tfTitle">4H 策略判斷</b> <span id="verdictBadge" class="badge b-wait">WAIT</span></div>
       <div class="sub">大週期主方向 (1D/4H): <b id="macroDir">-</b></div>
     </div>
-    <div class="sub" id="wyckoffInfo">-</div>
-    <div style="margin-top:6px;font-size:0.9rem;" id="reasonText">-</div>
-    <div class="sub" style="margin-top:8px;" id="levelsText">-</div>
+    <div class="sub" id="scoutInfo">-</div>
+    <div style="margin-top:6px;font-size:0.88rem;" id="reasonText">-</div>
+    <div class="sub" style="margin-top:6px;" id="levelsText">-</div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><b>📡 今日機會雷達摘要（5 大市場）</b></div>
+    <div id="oppRadar" class="sub">掃描中...</div>
   </div>
 
   <div class="card">
@@ -83,14 +99,12 @@
       <b>💰 本機倉位試算（HKD）</b>
       <span class="sub" id="modeTag">模擬示範模式 (Demo)</span>
     </div>
-    <div style="font-size:0.9rem;" id="capitalSummary">-</div>
+    <div style="font-size:0.88rem;" id="capitalSummary">-</div>
   </div>
 
   <div class="card">
-    <div class="card-hdr">
-      <b>🧪 策略模擬器（使用當前週期真實 K 線）</b>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+    <div class="card-hdr"><b>🧪 策略模擬器（使用當前標的真實 K 線）</b></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
       <div class="field" style="margin:0;"><label>起始本金 (HKD)</label><input type="number" id="simCap" value="1000000" step="10000" /></div>
       <div class="field" style="margin:0;"><label>單筆風險 (%)</label><input type="number" id="simRisk" value="1.0" step="0.1" /></div>
       <div class="field" style="margin:0;"><label>最低盈虧比 (R:R)</label><input type="number" id="simRR" value="2.0" step="0.5" /></div>
@@ -98,18 +112,17 @@
       <div class="field" style="margin:0;grid-column:1 / -1;"><label>開始日期</label><input type="date" id="simStart" /></div>
     </div>
     <button class="btn btn-primary" style="width:100%;" onclick="runMobileSim()">▶️ 執行模擬</button>
-    <div id="simResult" class="sub" style="margin-top:10px;font-size:0.88rem;">設定參數後按「執行模擬」查看結果。</div>
+    <div id="simResult" class="sub" style="margin-top:8px;font-size:0.86rem;">設定參數後按「執行模擬」查看結果。</div>
   </div>
 
-  <!-- LocalStorage Settings Modal -->
   <div class="modal" id="settingsModal">
     <div class="modal-box">
-      <div class="card-hdr"><b>⚙️ 本機資金設定（僅存於瀏覽器 localStorage）</b><button class="btn" onclick="closeModal()">✕</button></div>
-      <div class="field"><label>總投資資金 (HKD)</label><input type="number" id="inCap" placeholder="例如 100000" /></div>
-      <div class="field"><label>目前剩餘現金 (HKD)</label><input type="number" id="inCash" placeholder="例如 50000" /></div>
-      <div class="field"><label>單筆最大風險 (%)</label><input type="number" id="inRisk" step="0.1" value="1.0" /></div>
-      <div class="field"><label>最低現金安全墊 (%)</label><input type="number" id="inFloor" step="1" value="20" /></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      <div class="card-hdr"><b>⚙️ 本機資金設定（僅存於 localStorage）</b><button class="btn" onclick="closeModal()">✕</button></div>
+      <div class="field"><label>總投資資金 (HKD)</label><input type="number" id="inCap" /></div>
+      <div class="field"><label>目前剩餘現金 (HKD)</label><input type="number" id="inCash" /></div>
+      <div class="field"><label>單筆最大風險 (%)</label><input type="number" id="inRisk" step="0.1" /></div>
+      <div class="field"><label>最低現金安全墊 (%)</label><input type="number" id="inFloor" step="1" /></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         <button class="btn btn-primary" onclick="saveSettings()">儲存至本機</button>
         <button class="btn" onclick="exportBackup()">匯出 JSON</button>
         <button class="btn" onclick="clearSettings()" style="color:#f87171;">清除本機數據</button>
@@ -118,17 +131,13 @@
   </div>
 
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-  let mtfData = null;
-  let currentTF = '4H';
+  let allData = null, currentTF = '4H';
   let chart = null, candleSeries = null, emaSeries = null, priceLines = [];
 
   function initChart() {
-    const el = document.getElementById('chart');
-    chart = LightweightCharts.createChart(el, {
+    chart = LightweightCharts.createChart(document.getElementById('chart'), {
       layout: { background: { color: '#0f172a' }, textColor: '#94a3b8' },
       grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
       timeScale: { timeVisible: true, borderColor: '#334155' },
@@ -138,15 +147,47 @@
     emaSeries = chart.addLineSeries({ color: '#fbbf24', lineWidth: 2, title: '20 EMA' });
   }
 
+  function populateCategories() {
+    const catSel = document.getElementById('catSelect');
+    catSel.innerHTML = '';
+    Object.keys(allData.markets || {}).forEach(cat => {
+      if ((allData.markets[cat] || []).length > 0) {
+        const opt = document.createElement('option');
+        opt.value = cat; opt.innerText = cat;
+        catSel.appendChild(opt);
+      }
+    });
+    onCategoryChange();
+  }
+
+  function onCategoryChange() {
+    const cat = document.getElementById('catSelect').value;
+    const symSel = document.getElementById('symSelect');
+    symSel.innerHTML = '';
+    (allData.markets[cat] || []).forEach((item, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx; opt.innerText = item.name;
+      symSel.appendChild(opt);
+    });
+    renderCurrent();
+  }
+
+  function getActiveItem() {
+    const cat = document.getElementById('catSelect').value;
+    const idx = parseInt(document.getElementById('symSelect').value) || 0;
+    return (allData && allData.markets[cat] && allData.markets[cat][idx]) || null;
+  }
+
   function selectTF(tf) {
     currentTF = tf;
     ['15m', '30m', '1H', '4H', '1D'].forEach(t => document.getElementById('btn-' + t).classList.toggle('active', t === tf));
-    renderTF();
+    renderCurrent();
   }
 
-  function renderTF() {
-    if (!mtfData || !mtfData.timeframes[currentTF]) return;
-    const d = mtfData.timeframes[currentTF];
+  function renderCurrent() {
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const d = item.timeframes[currentTF];
     candleSeries.setData(d.bars || []);
     emaSeries.setData(d.ema20 || []);
     priceLines.forEach(l => candleSeries.removePriceLine(l));
@@ -156,15 +197,25 @@
     if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: '#f59e0b', lineWidth: 1, lineStyle: 0, title: '失效位' }));
     chart.timeScale().fitContent();
 
-    document.getElementById('tfTitle').innerText = `${currentTF} 策略判斷`;
+    document.getElementById('tfTitle').innerText = `${item.symbol}｜${currentTF} 策略判斷`;
     const vb = document.getElementById('verdictBadge');
     vb.innerText = d.verdict;
     vb.className = 'badge ' + (d.verdict === 'LONG' ? 'b-long' : d.verdict === 'SHORT' ? 'b-short' : 'b-wait');
     document.getElementById('macroDir').innerText = d.macro_direction || 'RANGE';
-    document.getElementById('wyckoffInfo').innerText = `Wyckoff：${d.wyckoff} ｜ Setup：${d.setup} ｜ ModMACD 柱狀圖：${d.macd_hist ?? '-'}`;
+    document.getElementById('scoutInfo').innerText = `專責代理：${item.scout} ｜ Wyckoff：${d.wyckoff} ｜ Setup：${d.setup}`;
     document.getElementById('reasonText').innerText = d.reason;
-    document.getElementById('levelsText').innerText = `支持：${d.support} ｜ 阻力：${d.resistance} ｜ 硬止損失效位：${d.invalidation}`;
+    document.getElementById('levelsText').innerText = `支持：${d.support} ｜ 阻力：${d.resistance} ｜ 失效位：${d.invalidation}`;
     updateCapitalUI(d);
+  }
+
+  function renderRadar() {
+    const opps = (allData && allData.opportunities) || [];
+    const el = document.getElementById('oppRadar');
+    if (opps.length === 0) {
+      el.innerText = '今日 5 大市場暫無明確 LONG / SHORT 候選訊號，維持觀望。';
+      return;
+    }
+    el.innerHTML = opps.map(o => `<span class="opp-pill">${o.category}｜${o.symbol} (1D:${o.verdict_1d} / 4H:${o.verdict_4h})</span>`).join('');
   }
 
   function getLocalCap() {
@@ -181,10 +232,10 @@
     const lastPx = tfData.bars && tfData.bars.length ? tfData.bars[tfData.bars.length - 1].close : 0;
     const dist = Math.abs(lastPx - (tfData.invalidation || lastPx));
     const maxRiskHKD = cfg.cap * (cfg.risk / 100);
-    const qty = dist > 0 ? (maxRiskHKD / (dist * 7.8)).toFixed(3) : '0.000';
+    const units = dist > 0 ? (maxRiskHKD / (dist * 7.8)).toFixed(3) : '0.000';
     document.getElementById('capitalSummary').innerHTML =
       `總資金：<b>HK$${cfg.cap.toLocaleString()}</b> ｜ 剩餘現金：<b>${cashPct.toFixed(1)}%</b> (${cashOk ? '✅ PASS' : '🔴 跌破安全墊'})<br>` +
-      `單筆風險 (${cfg.risk}%)：<b>HK$${maxRiskHKD.toLocaleString()}</b> ｜ 建議倉位：<b>${qty} oz</b>`;
+      `單筆風險 (${cfg.risk}%)：<b>HK$${maxRiskHKD.toLocaleString()}</b> ｜ 建議數量：<b>${units}</b>`;
   }
 
   function openModal() {
@@ -197,34 +248,27 @@
   }
   function closeModal() { document.getElementById('settingsModal').classList.remove('open'); }
   function saveSettings() {
-    const data = {
+    localStorage.setItem('xau_lab_cap', JSON.stringify({
       cap: parseFloat(document.getElementById('inCap').value) || 100000,
       cash: parseFloat(document.getElementById('inCash').value) || 50000,
       risk: parseFloat(document.getElementById('inRisk').value) || 1.0,
       floor: parseFloat(document.getElementById('inFloor').value) || 20
-    };
-    localStorage.setItem('xau_lab_cap', JSON.stringify(data));
-    closeModal();
-    renderTF();
+    }));
+    closeModal(); renderCurrent();
   }
-  function clearSettings() { localStorage.removeItem('xau_lab_cap'); closeModal(); renderTF(); }
+  function clearSettings() { localStorage.removeItem('xau_lab_cap'); closeModal(); renderCurrent(); }
   function exportBackup() {
-    const raw = localStorage.getItem('xau_lab_cap') || '{}';
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
-    a.download = 'xau_lab_local_backup.json';
-    a.click();
+    a.href = URL.createObjectURL(new Blob([localStorage.getItem('xau_lab_cap') || '{}'], { type: 'application/json' }));
+    a.download = 'multi_asset_lab_backup.json'; a.click();
   }
 
   function runMobileSim() {
-    if (!mtfData || !mtfData.timeframes[currentTF]) return;
-    const d = mtfData.timeframes[currentTF];
-    const bars = d.bars || [];
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const d = item.timeframes[currentTF], bars = d.bars || [];
     const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
-    if (bars.length < 10) {
-      document.getElementById('simResult').innerText = '⚠️ K 線數據不足，無法模擬。';
-      return;
-    }
+    if (bars.length < 10) { document.getElementById('simResult').innerText = '⚠️ K 線數據不足。'; return; }
     const cap0 = parseFloat(document.getElementById('simCap').value) || 1000000;
     const riskPct = (parseFloat(document.getElementById('simRisk').value) || 1.0) / 100.0;
     const rr = parseFloat(document.getElementById('simRR').value) || 2.0;
@@ -233,67 +277,49 @@
     const startTs = startStr ? Math.floor(new Date(startStr + 'T00:00:00Z').getTime() / 1000) : bars[0].time;
     const endTs = startTs + days * 86400;
 
-    let eq = cap0, peak = cap0, mdd = 0, trades = 0, wins = 0;
-    let i = 0;
+    let eq = cap0, peak = cap0, mdd = 0, trades = 0, wins = 0, i = 0;
     while (i < bars.length - 2) {
       const b = bars[i];
       if (b.time < startTs) { i++; continue; }
       if (b.time > endTs) break;
       const e20 = emaMap.get(b.time);
       if (!e20) { i++; continue; }
-      // Entry: Next Open when Close > 20 EMA & bullish bar
       if (b.close > e20 && b.close > b.open) {
         const entry = bars[i + 1].open;
         const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
-        const sl = entry - slDist;
-        const tp = entry + rr * slDist;
+        const sl = entry - slDist, tp = entry + rr * slDist;
         let exitR = 0, j = i + 1;
         for (; j < Math.min(i + 20, bars.length); j++) {
           if (bars[j].low <= sl) { exitR = -1.0; break; }
           if (bars[j].high >= tp) { exitR = rr; break; }
         }
-        if (exitR === 0) {
-          const lastC = bars[Math.min(j, bars.length - 1)].close;
-          exitR = (lastC - entry) / slDist;
-        }
-        eq += eq * riskPct * exitR;
-        trades++;
-        if (exitR > 0) wins++;
+        if (exitR === 0) exitR = (bars[Math.min(j, bars.length - 1)].close - entry) / slDist;
+        eq += eq * riskPct * exitR; trades++; if (exitR > 0) wins++;
         if (eq > peak) peak = eq;
-        const dd = (eq - peak) / peak * 100.0;
-        if (dd < mdd) mdd = dd;
+        const dd = (eq - peak) / peak * 100.0; if (dd < mdd) mdd = dd;
         i = j + 1;
-      } else {
-        i++;
-      }
+      } else { i++; }
     }
-    const net = eq - cap0;
-    const retPct = (net / cap0 * 100.0).toFixed(2);
+    const net = eq - cap0, retPct = (net / cap0 * 100.0).toFixed(2);
     const wr = trades > 0 ? (wins / trades * 100.0).toFixed(1) : '0.0';
     document.getElementById('simResult').innerHTML =
-      `週期：<b>${currentTF}</b> ｜ 總交易：<b>${trades} 筆</b> ｜ 勝率：<b>${wr}%</b><br>` +
+      `標的：<b>${item.symbol} (${currentTF})</b> ｜ 總交易：<b>${trades} 筆</b> ｜ 勝率：<b>${wr}%</b><br>` +
       `淨賺／蝕：<b style="color:${net>=0?'#34d399':'#f87171'};">HK$${Math.round(net).toLocaleString()} (${net>=0?'+':''}${retPct}%)</b><br>` +
-      `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ 最大回撤 MDD：<b>${mdd.toFixed(2)}%</b>`;
+      `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ MDD：<b>${mdd.toFixed(2)}%</b>`;
   }
 
   initChart();
-  fetch('./xau_mtf_data.json?t=' + Date.now())
-    .then(r => {
-      if (!r.ok) throw new Error(`HTTP ${r.status} (${r.statusText})`);
-      return r.json();
-    })
+  fetch('./market_mtf_data.json?t=' + Date.now())
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
     .then(data => {
-      mtfData = data;
+      allData = data;
       document.getElementById('updatedAt').innerText = `更新：${data.updated_at}`;
-      const tfBars = (data.timeframes && data.timeframes[currentTF] && data.timeframes[currentTF].bars) || [];
-      if (tfBars.length === 0) {
-        document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">⚠️ ${currentTF} 週期無 K 線數據 (bars=0)</div>`;
-      }
-      renderTF();
+      populateCategories();
+      renderRadar();
     })
     .catch(err => {
       document.getElementById('updatedAt').innerText = '載入失敗';
-      document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">❌ 無法載入 xau_mtf_data.json：${err.message}</div>`;
+      document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">❌ 無法載入 market_mtf_data.json：${err.message}</div>`;
     });
 </script>
 </body>

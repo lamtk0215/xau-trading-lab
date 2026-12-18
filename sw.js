@@ -1,11 +1,11 @@
-const CACHE_NAME = 'xau-lab-v5';
+const CACHE_NAME = 'xau-lab-v6';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
   'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'
 ];
-const NETWORK_FIRST = ['./', './index.html', './xau_mtf_data.json'];
+const NETWORK_FIRST = ['./', './index.html', './market_mtf_data.json', './xau_mtf_data.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
