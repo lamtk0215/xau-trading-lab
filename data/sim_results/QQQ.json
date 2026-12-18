@@ -1,0 +1,40 @@
+{
+  "symbol": "QQQ",
+  "friction_table": {
+    "4H": {
+      "bars": 1684,
+      "start": "2024-01-24",
+      "end": "2026-12-18",
+      "atr20_median_pct": 0.9004,
+      "one_r_pct": 1.3506,
+      "cost_003_pct_of_1r": 2.22,
+      "cost_008_pct_of_1r": 5.92,
+      "cost_012_pct_of_1r": 8.88
+    }
+  },
+  "1D_BUY_GR06": {
+    "trades": 0,
+    "win_rate": 0.0,
+    "expectancy_r": 0.0,
+    "total_r": 0.0,
+    "mdd_r": 0.0,
+    "top_year_share": 0.0
+  },
+  "4H_BUY_GR06_baseline": {
+    "trades": 28,
+    "win_rate": 35.71,
+    "expectancy_r": 0.0919,
+    "total_r": 2.57,
+    "mdd_r": -4.56,
+    "top_year_share": 139.9
+  },
+  "4H_BUY_GR06_v24": {
+    "trades": 29,
+    "win_rate": 37.93,
+    "expectancy_r": 0.0232,
+    "total_r": 0.67,
+    "mdd_r": -5.41,
+    "top_year_share": 390.0
+  },
+  "30m_Sniper": {}
+}

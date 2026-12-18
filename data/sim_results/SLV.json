@@ -1,0 +1,40 @@
+{
+  "symbol": "SLV",
+  "friction_table": {
+    "1D": {
+      "bars": 5194,
+      "start": "2006-04-28",
+      "end": "2026-12-18",
+      "atr20_median_pct": 2.1482,
+      "one_r_pct": 3.2223,
+      "cost_003_pct_of_1r": 0.93,
+      "cost_008_pct_of_1r": 2.48,
+      "cost_012_pct_of_1r": 3.72
+    }
+  },
+  "1D_BUY_GR06": {
+    "trades": 60,
+    "win_rate": 31.67,
+    "expectancy_r": 0.0323,
+    "total_r": 1.94,
+    "mdd_r": -10.88,
+    "top_year_share": 299.5
+  },
+  "4H_BUY_GR06_baseline": {
+    "trades": 0,
+    "win_rate": 0.0,
+    "expectancy_r": 0.0,
+    "total_r": 0.0,
+    "mdd_r": 0.0,
+    "top_year_share": 0.0
+  },
+  "4H_BUY_GR06_v24": {
+    "trades": 0,
+    "win_rate": 0.0,
+    "expectancy_r": 0.0,
+    "total_r": 0.0,
+    "mdd_r": 0.0,
+    "top_year_share": 0.0
+  },
+  "30m_Sniper": {}
+}

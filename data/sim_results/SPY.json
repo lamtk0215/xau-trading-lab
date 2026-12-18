@@ -1,0 +1,40 @@
+{
+  "symbol": "SPY",
+  "friction_table": {
+    "1D": {
+      "bars": 8531,
+      "start": "1993-01-29",
+      "end": "2026-12-18",
+      "atr20_median_pct": 1.1707,
+      "one_r_pct": 1.7561,
+      "cost_003_pct_of_1r": 1.71,
+      "cost_008_pct_of_1r": 4.56,
+      "cost_012_pct_of_1r": 6.83
+    }
+  },
+  "1D_BUY_GR06": {
+    "trades": 148,
+    "win_rate": 39.86,
+    "expectancy_r": 0.104,
+    "total_r": 15.39,
+    "mdd_r": -10.01,
+    "top_year_share": 96.9
+  },
+  "4H_BUY_GR06_baseline": {
+    "trades": 0,
+    "win_rate": 0.0,
+    "expectancy_r": 0.0,
+    "total_r": 0.0,
+    "mdd_r": 0.0,
+    "top_year_share": 0.0
+  },
+  "4H_BUY_GR06_v24": {
+    "trades": 0,
+    "win_rate": 0.0,
+    "expectancy_r": 0.0,
+    "total_r": 0.0,
+    "mdd_r": 0.0,
+    "top_year_share": 0.0
+  },
+  "30m_Sniper": {}
+}

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="XAU Lab" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>XAU Lab｜黃金多時間框架 PWA</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #fbbf24;
+      --green: #10b981; --red: #ef4444; --yellow: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+    }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    h1 { font-size: 1.2rem; margin: 0; color: var(--accent); }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+    .seg button {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      padding: 8px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    }
+    .seg button.active { background: var(--accent); color: #0f172a; }
+    #chart { width: 100%; height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .badge { padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .b-long { background: rgba(16,185,129,0.2); color: #34d399; }
+    .b-wait { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .b-short { background: rgba(239,68,68,0.2); color: #f87171; }
+    .btn { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; padding: 20px; overflow-y: auto; }
+    .modal.open { display: flex; align-items: center; justify-content: center; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .field input { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>🥇 XAU Lab</h1>
+      <div class="sub" id="updatedAt">載入中...</div>
+    </div>
+    <button class="btn" onclick="openModal()">⚙️ 本機資金設定</button>
+  </div>
+
+  <div class="seg">
+    <button id="btn-15m" onclick="selectTF('15m')">15m</button>
+    <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
+    <button id="btn-1D" onclick="selectTF('1D')">1D</button>
+  </div>
+
+  <div id="chart"></div>
+
+  <div class="card" id="strategyCard">
+    <div class="card-hdr">
+      <div><b id="tfTitle">4H 策略判斷</b> <span id="verdictBadge" class="badge b-wait">WAIT</span></div>
+      <div class="sub">大週期主方向 (1D/4H): <b id="macroDir">-</b></div>
+    </div>
+    <div class="sub" id="wyckoffInfo">-</div>
+    <div style="margin-top:6px;font-size:0.9rem;" id="reasonText">-</div>
+    <div class="sub" style="margin-top:8px;" id="levelsText">-</div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <b>💰 本機倉位試算（HKD）</b>
+      <span class="sub" id="modeTag">模擬示範模式 (Demo)</span>
+    </div>
+    <div style="font-size:0.9rem;" id="capitalSummary">-</div>
+  </div>
+
+  <!-- LocalStorage Settings Modal -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-box">
+      <div class="card-hdr"><b>⚙️ 本機資金設定（僅存於瀏覽器 localStorage）</b><button class="btn" onclick="closeModal()">✕</button></div>
+      <div class="field"><label>總投資資金 (HKD)</label><input type="number" id="inCap" placeholder="例如 100000" /></div>
+      <div class="field"><label>目前剩餘現金 (HKD)</label><input type="number" id="inCash" placeholder="例如 50000" /></div>
+      <div class="field"><label>單筆最大風險 (%)</label><input type="number" id="inRisk" step="0.1" value="1.0" /></div>
+      <div class="field"><label>最低現金安全墊 (%)</label><input type="number" id="inFloor" step="1" value="20" /></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button class="btn btn-primary" onclick="saveSettings()">儲存至本機</button>
+        <button class="btn" onclick="exportBackup()">匯出 JSON</button>
+        <button class="btn" onclick="clearSettings()" style="color:#f87171;">清除本機數據</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  let mtfData = null;
+  let currentTF = '4H';
+  let chart = null, candleSeries = null, emaSeries = null, priceLines = [];
+
+  function initChart() {
+    const el = document.getElementById('chart');
+    chart = LightweightCharts.createChart(el, {
+      layout: { background: { color: '#0f172a' }, textColor: '#94a3b8' },
+      grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+      timeScale: { timeVisible: true, borderColor: '#334155' },
+      rightPriceScale: { borderColor: '#334155' }
+    });
+    candleSeries = chart.addCandlestickSeries({ upColor: '#10b981', downColor: '#ef4444', borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444' });
+    emaSeries = chart.addLineSeries({ color: '#fbbf24', lineWidth: 2, title: '20 EMA' });
+  }
+
+  function selectTF(tf) {
+    currentTF = tf;
+    ['15m', '4H', '1D'].forEach(t => document.getElementById('btn-' + t).classList.toggle('active', t === tf));
+    renderTF();
+  }
+
+  function renderTF() {
+    if (!mtfData || !mtfData.timeframes[currentTF]) return;
+    const d = mtfData.timeframes[currentTF];
+    candleSeries.setData(d.bars || []);
+    emaSeries.setData(d.ema20 || []);
+    priceLines.forEach(l => candleSeries.removePriceLine(l));
+    priceLines = [];
+    if (d.resistance) priceLines.push(candleSeries.createPriceLine({ price: d.resistance, color: '#ef4444', lineWidth: 1, lineStyle: 2, title: '阻力' }));
+    if (d.support) priceLines.push(candleSeries.createPriceLine({ price: d.support, color: '#10b981', lineWidth: 1, lineStyle: 2, title: '支持' }));
+    if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: '#f59e0b', lineWidth: 1, lineStyle: 0, title: '失效位' }));
+    chart.timeScale().fitContent();
+
+    document.getElementById('tfTitle').innerText = `${currentTF} 策略判斷`;
+    const vb = document.getElementById('verdictBadge');
+    vb.innerText = d.verdict;
+    vb.className = 'badge ' + (d.verdict === 'LONG' ? 'b-long' : d.verdict === 'SHORT' ? 'b-short' : 'b-wait');
+    document.getElementById('macroDir').innerText = d.macro_direction || 'RANGE';
+    document.getElementById('wyckoffInfo').innerText = `Wyckoff：${d.wyckoff} ｜ Setup：${d.setup} ｜ ModMACD 柱狀圖：${d.macd_hist ?? '-'}`;
+    document.getElementById('reasonText').innerText = d.reason;
+    document.getElementById('levelsText').innerText = `支持：${d.support} ｜ 阻力：${d.resistance} ｜ 硬止損失效位：${d.invalidation}`;
+    updateCapitalUI(d);
+  }
+
+  function getLocalCap() {
+    const raw = localStorage.getItem('xau_lab_cap');
+    if (!raw) return { demo: true, cap: 100000, cash: 50000, risk: 1.0, floor: 20 };
+    return { demo: false, ...JSON.parse(raw) };
+  }
+
+  function updateCapitalUI(tfData) {
+    const cfg = getLocalCap();
+    document.getElementById('modeTag').innerText = cfg.demo ? '模擬示範模式 (Demo)' : '本機自訂帳戶 (localStorage)';
+    const cashPct = cfg.cap > 0 ? (cfg.cash / cfg.cap * 100) : 0;
+    const cashOk = cashPct >= cfg.floor;
+    const lastPx = tfData.bars && tfData.bars.length ? tfData.bars[tfData.bars.length - 1].close : 0;
+    const dist = Math.abs(lastPx - (tfData.invalidation || lastPx));
+    const maxRiskHKD = cfg.cap * (cfg.risk / 100);
+    const qty = dist > 0 ? (maxRiskHKD / (dist * 7.8)).toFixed(3) : '0.000';
+    document.getElementById('capitalSummary').innerHTML =
+      `總資金：<b>HK$${cfg.cap.toLocaleString()}</b> ｜ 剩餘現金：<b>${cashPct.toFixed(1)}%</b> (${cashOk ? '✅ PASS' : '🔴 跌破安全墊'})<br>` +
+      `單筆風險 (${cfg.risk}%)：<b>HK$${maxRiskHKD.toLocaleString()}</b> ｜ 建議倉位：<b>${qty} oz</b>`;
+  }
+
+  function openModal() {
+    const cfg = getLocalCap();
+    document.getElementById('inCap').value = cfg.cap;
+    document.getElementById('inCash').value = cfg.cash;
+    document.getElementById('inRisk').value = cfg.risk;
+    document.getElementById('inFloor').value = cfg.floor;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+  function closeModal() { document.getElementById('settingsModal').classList.remove('open'); }
+  function saveSettings() {
+    const data = {
+      cap: parseFloat(document.getElementById('inCap').value) || 100000,
+      cash: parseFloat(document.getElementById('inCash').value) || 50000,
+      risk: parseFloat(document.getElementById('inRisk').value) || 1.0,
+      floor: parseFloat(document.getElementById('inFloor').value) || 20
+    };
+    localStorage.setItem('xau_lab_cap', JSON.stringify(data));
+    closeModal();
+    renderTF();
+  }
+  function clearSettings() { localStorage.removeItem('xau_lab_cap'); closeModal(); renderTF(); }
+  function exportBackup() {
+    const raw = localStorage.getItem('xau_lab_cap') || '{}';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    a.download = 'xau_lab_local_backup.json';
+    a.click();
+  }
+
+  initChart();
+  fetch('./xau_mtf_data.json')
+    .then(r => r.json())
+    .then(data => {
+      mtfData = data;
+      document.getElementById('updatedAt').innerText = `更新：${data.updated_at}`;
+      renderTF();
+    })
+    .catch(() => { document.getElementById('updatedAt').innerText = '無法載入 xau_mtf_data.json'; });
+</script>
+</body>
+</html>

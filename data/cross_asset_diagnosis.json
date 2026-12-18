@@ -1,0 +1,170 @@
+{
+  "GC=F": {
+    "symbol": "GC=F",
+    "meta": {
+      "name": "Gold (Benchmark)",
+      "base_cost": 0.08,
+      "cat": "Precious Metals"
+    },
+    "dna": {
+      "bars_1d": 6602,
+      "atr20_median_pct": 1.222,
+      "single_side_fric_pct_of_1r": 2.18,
+      "adx_ge_25_pct": 66.1,
+      "bo_20d_follow_pct": 58.1,
+      "gap_freq_pct": 19.2,
+      "max_gap_atr_pct": 803.5,
+      "ann_drift_pct": 11.54
+    },
+    "orig_1d_base": {
+      "trades": 104,
+      "win_rate": 44.23,
+      "expectancy_r": 0.4695,
+      "total_r": 48.82,
+      "mdd_r": -13.69,
+      "top_year_share": 25.5
+    },
+    "orig_1d_2x_slip": {
+      "trades": 104,
+      "win_rate": 44.23,
+      "expectancy_r": 0.4213,
+      "total_r": 43.81,
+      "mdd_r": -14.34,
+      "top_year_share": 27.6
+    },
+    "orig_1d_oos": {
+      "trades": 32,
+      "win_rate": 53.12,
+      "expectancy_r": 0.6109,
+      "total_r": 19.55,
+      "mdd_r": -4.62,
+      "top_year_share": 39.0
+    },
+    "grade": "A",
+    "adaptation": null
+  },
+  "SI=F": {
+    "symbol": "SI=F",
+    "meta": {
+      "name": "Silver",
+      "base_cost": 0.1,
+      "cat": "Precious Metals"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  },
+  "CL=F": {
+    "symbol": "CL=F",
+    "meta": {
+      "name": "WTI Crude Oil",
+      "base_cost": 0.1,
+      "cat": "Energy"
+    },
+    "dna": {
+      "bars_1d": 6610,
+      "atr20_median_pct": 3.088,
+      "single_side_fric_pct_of_1r": 1.08,
+      "adx_ge_25_pct": 64.6,
+      "bo_20d_follow_pct": 52.6,
+      "gap_freq_pct": 3.3,
+      "max_gap_atr_pct": 308.8,
+      "ann_drift_pct": -1.95
+    },
+    "orig_1d_base": {
+      "trades": 48,
+      "win_rate": 41.67,
+      "expectancy_r": -0.0934,
+      "total_r": -4.48,
+      "mdd_r": -15.22,
+      "top_year_share": 0.0
+    },
+    "orig_1d_2x_slip": {
+      "trades": 48,
+      "win_rate": 41.67,
+      "expectancy_r": -0.1192,
+      "total_r": -5.72,
+      "mdd_r": -15.97,
+      "top_year_share": 0.0
+    },
+    "orig_1d_oos": {
+      "trades": 11,
+      "win_rate": 45.45,
+      "expectancy_r": 0.0432,
+      "total_r": 0.48,
+      "mdd_r": -3.13,
+      "top_year_share": 612.2
+    },
+    "grade": "C",
+    "adaptation": {
+      "passed_all_4_gates": false,
+      "gate1_oos": {
+        "pass": false,
+        "is_exp": -0.1736,
+        "oos_exp": -0.0588,
+        "oos_trades": 11
+      },
+      "gate2_plateau": {
+        "pass": false,
+        "positive_cells": "0/9"
+      },
+      "gate3_2x_slip": {
+        "pass": false,
+        "exp_2x": -0.1653
+      },
+      "gate4_ex_best": {
+        "pass": false,
+        "ex_best_exp": -0.1461
+      }
+    }
+  },
+  "SPY": {
+    "symbol": "SPY",
+    "meta": {
+      "name": "S&P 500 ETF",
+      "base_cost": 0.04,
+      "cat": "US Equity"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  },
+  "QQQ": {
+    "symbol": "QQQ",
+    "meta": {
+      "name": "Nasdaq 100 ETF",
+      "base_cost": 0.05,
+      "cat": "US Equity"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  },
+  "EURUSD=X": {
+    "symbol": "EURUSD=X",
+    "meta": {
+      "name": "EUR/USD",
+      "base_cost": 0.03,
+      "cat": "FX"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  },
+  "USDJPY=X": {
+    "symbol": "USDJPY=X",
+    "meta": {
+      "name": "USD/JPY",
+      "base_cost": 0.03,
+      "cat": "FX"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  },
+  "BTC-USD": {
+    "symbol": "BTC-USD",
+    "meta": {
+      "name": "Bitcoin",
+      "base_cost": 0.15,
+      "cat": "Crypto"
+    },
+    "grade": "C",
+    "reason": "Insufficient historical data"
+  }
+}
