@@ -60,6 +60,8 @@
 
   <div class="seg">
     <button id="btn-15m" onclick="selectTF('15m')">15m</button>
+    <button id="btn-30m" onclick="selectTF('30m')">30m</button>
+    <button id="btn-1H" onclick="selectTF('1H')">1H</button>
     <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
     <button id="btn-1D" onclick="selectTF('1D')">1D</button>
   </div>
@@ -123,7 +125,7 @@
 
   function selectTF(tf) {
     currentTF = tf;
-    ['15m', '4H', '1D'].forEach(t => document.getElementById('btn-' + t).classList.toggle('active', t === tf));
+    ['15m', '30m', '1H', '4H', '1D'].forEach(t => document.getElementById('btn-' + t).classList.toggle('active', t === tf));
     renderTF();
   }
 

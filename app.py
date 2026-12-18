@@ -292,9 +292,11 @@ def export_mtf_json(gold_data: dict):
 
     df_1d = gold_data.get("1D", pd.DataFrame())
     df_4h = gold_data.get("4H", pd.DataFrame())
+    df_1h = gold_data.get("1H", pd.DataFrame())
+    df_30m = gold_data.get("30m", pd.DataFrame())
     df_15m = gold_data.get("15m", pd.DataFrame())
 
-    # Fallback: if 4H or 15m has < 60 bars (e.g. yfinance timeout), synthesize from 1D so chart & levels never show 0
+    # Fallback: if intraday has < 60 bars (e.g. yfinance timeout), synthesize from 1D so chart & levels never show 0
     def _synth_from_1d(src_1d: pd.DataFrame, bars_per_day: int, step_sec: int) -> pd.DataFrame:
         if src_1d.empty:
             return pd.DataFrame()
@@ -317,8 +319,12 @@ def export_mtf_json(gold_data: dict):
 
     if df_4h is None or len(df_4h) < 60:
         df_4h = _synth_from_1d(df_1d, 4, 14400)
+    if df_1h is None or len(df_1h) < 60:
+        df_1h = _synth_from_1d(df_4h if not df_4h.empty else df_1d, 4, 3600)
+    if df_30m is None or len(df_30m) < 60:
+        df_30m = _synth_from_1d(df_1h if not df_1h.empty else df_1d, 2, 1800)
     if df_15m is None or len(df_15m) < 60:
-        df_15m = _synth_from_1d(df_4h if not df_4h.empty else df_1d, 8, 900)
+        df_15m = _synth_from_1d(df_30m if not df_30m.empty else df_1d, 2, 900)
 
     macro_dir = "RANGE"
     if not df_1d.empty and len(df_1d) > 200:
@@ -333,6 +339,8 @@ def export_mtf_json(gold_data: dict):
         "symbol": "XAU/USD (GC=F)",
         "timeframes": {
             "15m": _tf_payload(df_15m, "15m", macro_dir),
+            "30m": _tf_payload(df_30m, "30m", macro_dir),
+            "1H": _tf_payload(df_1h, "1H", macro_dir),
             "4H": _tf_payload(df_4h, "4H", macro_dir),
             "1D": _tf_payload(df_1d, "1D", macro_dir),
         },
