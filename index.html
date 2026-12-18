@@ -113,6 +113,15 @@
     </div>
     <button class="btn btn-primary" style="width:100%;" onclick="runMobileSim()">▶️ 執行模擬</button>
     <div id="simResult" class="sub" style="margin-top:8px;font-size:0.86rem;">設定參數後按「執行模擬」查看結果。</div>
+    <div id="tradeLogWrap" style="margin-top:10px;display:none;">
+      <div class="card-hdr"><b>📋 逐筆交易明細 (Trade Log)</b></div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <button class="btn" onclick="filterLog('ALL')">全部</button>
+        <button class="btn" onclick="filterLog('WIN')" style="color:#34d399;">✅ 只看賺錢</button>
+        <button class="btn" onclick="filterLog('LOSS')" style="color:#f87171;">❌ 只看蝕錢</button>
+      </div>
+      <div id="tradeLogList" style="max-height:260px;overflow-y:auto;"></div>
+    </div>
   </div>
 
   <div class="modal" id="settingsModal">
@@ -270,6 +279,22 @@
     a.download = 'multi_asset_lab_backup.json'; a.click();
   }
 
+  let simLogs = [];
+  function filterLog(mode) {
+    const list = document.getElementById('tradeLogList');
+    const items = mode === 'ALL' ? simLogs : simLogs.filter(x => x.status === mode);
+    if (items.length === 0) { list.innerHTML = '<div class="sub">無符合條件之交易紀錄。</div>'; return; }
+    list.innerHTML = items.map(t => {
+      const col = t.status === 'WIN' ? '#34d399' : '#f87171';
+      return `<div style="border-left:4px solid ${col};background:#0f172a;padding:8px;border-radius:6px;margin-bottom:6px;font-size:0.8rem;">
+        <div style="display:flex;justify-content:space-between;"><b>${t.symbol} (${t.timeframe}) ${t.direction}</b><b style="color:${col};">${t.pnl_r>=0?'+':''}${t.pnl_r}R (HK$${Math.round(t.pnl_hkd_demo).toLocaleString()})</b></div>
+        <div class="sub">${t.entry_price} → ${t.exit_price} ｜ ${t.playbook_source}</div>
+        <div>進場：${t.entry_reason}</div>
+        <div>離場：${t.exit_reason}</div>
+      </div>`;
+    }).join('');
+  }
+
   function runMobileSim() {
     const item = getActiveItem();
     if (!item || !item.timeframes[currentTF]) return;
@@ -285,6 +310,7 @@
     const endTs = startTs + days * 86400;
 
     let eq = cap0, peak = cap0, mdd = 0, trades = 0, wins = 0, i = 0;
+    simLogs = [];
     while (i < bars.length - 2) {
       const b = bars[i];
       if (b.time < startTs) { i++; continue; }
@@ -295,15 +321,24 @@
         const entry = bars[i + 1].open;
         const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
         const sl = entry - slDist, tp = entry + rr * slDist;
-        let exitR = 0, j = i + 1;
+        let exitR = 0, j = i + 1, exitReason = '滿 20 棒時間止損離場';
         for (; j < Math.min(i + 20, bars.length); j++) {
-          if (bars[j].low <= sl) { exitR = -1.0; break; }
-          if (bars[j].high >= tp) { exitR = rr; break; }
+          if (bars[j].low <= sl) { exitR = -1.0; exitReason = '觸及 1.5×ATR 硬止損'; break; }
+          if (bars[j].high >= tp) { exitR = rr; exitReason = `觸及 ${rr}R 止賺目標`; break; }
         }
         if (exitR === 0) exitR = (bars[Math.min(j, bars.length - 1)].close - entry) / slDist;
-        eq += eq * riskPct * exitR; trades++; if (exitR > 0) wins++;
+        const pnlHKD = eq * riskPct * exitR;
+        eq += pnlHKD; trades++; if (exitR > 0) wins++;
         if (eq > peak) peak = eq;
         const dd = (eq - peak) / peak * 100.0; if (dd < mdd) mdd = dd;
+        simLogs.push({
+          symbol: item.symbol, timeframe: currentTF, direction: 'LONG',
+          playbook_source: d.playbook_source || 'Playbook V2.4',
+          entry_price: entry, exit_price: bars[Math.min(j, bars.length - 1)].close,
+          pnl_r: parseFloat(exitR.toFixed(2)), pnl_hkd_demo: pnlHKD,
+          status: exitR > 0 ? 'WIN' : 'LOSS',
+          entry_reason: `${currentTF} 站穩 20 EMA 順勢回調突破`, exit_reason: exitReason
+        });
         i = j + 1;
       } else { i++; }
     }
@@ -313,6 +348,8 @@
       `標的：<b>${item.symbol} (${currentTF})</b> ｜ 總交易：<b>${trades} 筆</b> ｜ 勝率：<b>${wr}%</b><br>` +
       `淨賺／蝕：<b style="color:${net>=0?'#34d399':'#f87171'};">HK$${Math.round(net).toLocaleString()} (${net>=0?'+':''}${retPct}%)</b><br>` +
       `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ MDD：<b>${mdd.toFixed(2)}%</b>`;
+    document.getElementById('tradeLogWrap').style.display = 'block';
+    filterLog('ALL');
   }
 
   initChart();

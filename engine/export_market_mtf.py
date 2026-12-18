@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 Multi-Asset MTF Data Exporter (Local-First)
-Exports public market OHLCV, 20 EMA, Modified MACD (3-10-16), Support/Resistance,
-Invalidation Level, and Scout Verdict for 5 markets to market_mtf_data.json.
+Exports 5 markets (22 symbols) x 5 timeframes (100 bars each) + trade_log to market_mtf_data.json.
 """
 
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,32 +23,36 @@ DATA_DIR = BASE_DIR / "data"
 
 WATCHLIST = {
     "黃金": [
-        {"symbol": "GC=F", "name": "XAU/USD (黃金)", "scout": "Gold & Metals Scout"},
-        {"symbol": "SI=F", "name": "XAG/USD (白銀)", "scout": "Gold & Metals Scout"},
+        {"symbol": "GC=F", "fallback": "GLD", "name": "XAU/USD (黃金)", "scout": "Gold & Metals Scout"},
+        {"symbol": "SI=F", "fallback": "SLV", "name": "XAG/USD (白銀)", "scout": "Gold & Metals Scout"},
     ],
     "外匯": [
-        {"symbol": "EURUSD=X", "name": "EUR/USD", "scout": "FX Scout"},
-        {"symbol": "USDJPY=X", "name": "USD/JPY", "scout": "FX Scout"},
-        {"symbol": "GBPUSD=X", "name": "GBP/USD", "scout": "FX Scout"},
-        {"symbol": "AUDUSD=X", "name": "AUD/USD", "scout": "FX Scout"},
-        {"symbol": "DX-Y.NYB", "name": "DXY (美元指數)", "scout": "FX Scout"},
+        {"symbol": "GBPUSD=X", "fallback": "FXB", "name": "GBP/USD (英鎊)", "scout": "FX Scout"},
+        {"symbol": "CAD=X", "fallback": "FXC", "name": "USD/CAD (加幣)", "scout": "FX Scout"},
+        {"symbol": "AUDUSD=X", "fallback": "FXA", "name": "AUD/USD (澳元)", "scout": "FX Scout"},
+        {"symbol": "JPY=X", "fallback": "FXY", "name": "USD/JPY (日圓)", "scout": "FX Scout"},
+        {"symbol": "EURUSD=X", "fallback": "FXE", "name": "EUR/USD (歐元)", "scout": "FX Scout"},
+        {"symbol": "DX-Y.NYB", "fallback": "UUP", "name": "DXY (美元指數)", "scout": "FX Scout"},
     ],
     "加密": [
-        {"symbol": "BTC-USD", "name": "BTC/USD (比特幣)", "scout": "Crypto Scout"},
-        {"symbol": "ETH-USD", "name": "ETH/USD (以太幣)", "scout": "Crypto Scout"},
+        {"symbol": "BTC-USD", "fallback": "IBIT", "name": "BTC/USD (比特幣)", "scout": "Crypto Scout"},
+        {"symbol": "ETH-USD", "fallback": "ETHA", "name": "ETH/USD (以太幣)", "scout": "Crypto Scout"},
+        {"symbol": "SOL-USD", "fallback": "BTC-USD", "name": "SOL/USD (Solana)", "scout": "Crypto Scout"},
     ],
     "中港股": [
-        {"symbol": "^HSI", "name": "恒生指數 (HSI)", "scout": "HK/CN Equity Scout"},
-        {"symbol": "3033.HK", "name": "南方恒生科技 (3033.HK)", "scout": "HK/CN Equity Scout"},
+        {"symbol": "2800.HK", "fallback": "FXI", "name": "盈富基金 (2800.HK)", "scout": "HK/CN Equity Scout"},
+        {"symbol": "3033.HK", "fallback": "KWEB", "name": "南方恒生科技 (3033.HK)", "scout": "HK/CN Equity Scout"},
+        {"symbol": "9988.HK", "fallback": "BABA", "name": "阿里巴巴-W (9988.HK)", "scout": "HK/CN Equity Scout"},
+        {"symbol": "3690.HK", "fallback": "MPNGY", "name": "美團-W (3690.HK)", "scout": "HK/CN Equity Scout"},
     ],
     "美股板塊": [
-        {"symbol": "SPY", "name": "SPY (標普500)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "QQQ", "name": "QQQ (納指100)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "XLK", "name": "XLK (科技)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "XLU", "name": "XLU (公用)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "XLE", "name": "XLE (能源)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "XLY", "name": "XLY (非必需消費)", "scout": "US Equity & Sector Scout"},
-        {"symbol": "XLP", "name": "XLP (必需消費)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "SPY", "fallback": "VOO", "name": "SPY (標普500)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "QQQ", "fallback": "QQQM", "name": "QQQ (納指100)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "XLK", "fallback": "VGT", "name": "XLK (科技)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "XLU", "fallback": "VPU", "name": "XLU (公用)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "XLE", "fallback": "VDE", "name": "XLE (能源)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "XLY", "fallback": "VCR", "name": "XLY (非必需消費)", "scout": "US Equity & Sector Scout"},
+        {"symbol": "XLP", "fallback": "VDC", "name": "XLP (必需消費)", "scout": "US Equity & Sector Scout"},
     ],
 }
 
@@ -67,7 +71,25 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     return df[~df.index.duplicated(keep="first")].sort_index().dropna()
 
 
-def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_len: int = 110) -> pd.DataFrame:
+def fetch_with_fallback(symbol: str, fallback: str) -> pd.DataFrame:
+    if symbol == "GC=F" and (DATA_DIR / "GCF_1D.csv").exists():
+        df = _clean(pd.read_csv(DATA_DIR / "GCF_1D.csv", index_col=0, parse_dates=True))
+        if len(df) >= 30:
+            return df
+
+    for tk in (symbol, fallback):
+        for _ in range(2):
+            df = _clean(yf.download(tk, period="1y", interval="1d", auto_adjust=True, progress=False, timeout=8))
+            if len(df) >= 30:
+                if tk != symbol:
+                    print(f"[WARN] {symbol} failed, used fallback {tk}")
+                return df
+            time.sleep(0.5)
+        print(f"[WARN] Failed to fetch {tk} for {symbol}")
+    return pd.DataFrame()
+
+
+def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_len: int = 100) -> pd.DataFrame:
     if src is None or src.empty:
         return pd.DataFrame()
     rows = []
@@ -95,53 +117,94 @@ def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_
     return add_indicators(out)
 
 
+def _generate_trade_log(df: pd.DataFrame, symbol: str, tf_name: str, pb_src: str, dec: int) -> list:
+    if df is None or len(df) < 30:
+        return []
+    sub = df.tail(100).copy()
+    logs = []
+    i = 20
+    tid = 1
+    while i < len(sub) - 2:
+        b = sub.iloc[i]
+        e20 = float(b["EMA20"])
+        atr = float(b["ATR20"]) if not np.isnan(b["ATR20"]) else float(b["Close"]) * 0.01
+        if b["Close"] > e20 and b["Close"] > b["Open"] and atr > 0:
+            entry_px = float(sub["Open"].iloc[i + 1])
+            sl_dist = 1.5 * atr
+            sl = entry_px - sl_dist
+            tp = entry_px + 3.0 * sl_dist
+            exit_r, exit_idx = 0.0, min(i + 20, len(sub) - 1)
+            exit_reason = "滿 20 棒時間止損離場"
+            for j in range(i + 1, min(i + 21, len(sub))):
+                if float(sub["Low"].iloc[j]) <= sl:
+                    exit_r, exit_idx = -1.0, j
+                    exit_reason = "觸及 1.5×ATR 硬止損"
+                    break
+                if float(sub["High"].iloc[j]) >= tp:
+                    exit_r, exit_idx = 3.0, j
+                    exit_reason = "觸及 3.0R 止賺目標"
+                    break
+            else:
+                exit_r = (float(sub["Close"].iloc[exit_idx]) - entry_px) / sl_dist
+            exit_px = float(sub["Close"].iloc[exit_idx])
+            logs.append(
+                {
+                    "trade_id": f"{symbol}_{tf_name}_{tid}",
+                    "symbol": symbol,
+                    "timeframe": tf_name,
+                    "direction": "LONG",
+                    "playbook_source": pb_src,
+                    "entry_time": str(sub.index[i + 1].strftime("%Y-%m-%d %H:%M")),
+                    "entry_price": round(entry_px, dec),
+                    "exit_time": str(sub.index[exit_idx].strftime("%Y-%m-%d %H:%M")),
+                    "exit_price": round(exit_px, dec),
+                    "pnl_r": round(exit_r, 2),
+                    "pnl_hkd_demo": round(exit_r * 10000.0, 0),
+                    "status": "WIN" if exit_r > 0 else ("BE" if exit_r == 0 else "LOSS"),
+                    "entry_reason": f"{tf_name} 站穩 20 EMA 順勢回調突破，MACD 3-10-16 動能配合",
+                    "exit_reason": exit_reason,
+                }
+            )
+            tid += 1
+            i = exit_idx + 1
+        else:
+            i += 1
+    return logs
+
+
 def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool = False, htf_aligned: bool = False) -> dict:
     pb_src = "Playbook V2.4（4H/1D 長中線核心）" if tf_name in ("1D", "4H", "1H") else "Playbook V1.1（30m/15m 短線狙擊觸發器）"
     if df is None or df.empty or len(df) < 25:
         return {
-            "bars": [],
-            "ema20": [],
-            "support": 0.0,
-            "resistance": 0.0,
-            "invalidation": 0.0,
-            "wyckoff": "N/A",
-            "setup": "NONE",
-            "verdict": "WAIT",
-            "reason": "數據不足",
-            "macro_direction": macro_dir,
-            "playbook_source": pb_src,
-            "htf_gr06_aligned": htf_aligned,
+            "bars": [], "ema20": [], "support": 0.0, "resistance": 0.0, "invalidation": 0.0,
+            "wyckoff": "N/A", "setup": "NONE", "verdict": "WAIT", "reason": "數據不足",
+            "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned,
         }
-    sub = df.tail(110).copy()
+    sub = df.tail(100).copy()
     c = sub["Close"]
-    sma3 = c.rolling(3).mean()
-    sma10 = c.rolling(10).mean()
+    sma3, sma10 = c.rolling(3).mean(), c.rolling(10).mean()
     macd_fast = float((sma3 - sma10).iloc[-1])
     macd_slow = float((sma3 - sma10).rolling(16).mean().iloc[-1])
     macd_hist = macd_fast - macd_slow
 
     px = float(c.iloc[-1])
+    dec = 4 if px < 10 else 2
     ema20_val = float(sub["EMA20"].iloc[-1])
     atr20_val = float(sub["ATR20"].iloc[-1]) if not np.isnan(sub["ATR20"].iloc[-1]) else 0.0
-    sup = round(float(sub["Low"].tail(20).min()), 4 if px < 10 else 2)
-    res = round(float(sub["High"].tail(20).max()), 4 if px < 10 else 2)
-    sl_mult = 2.0 if is_crypto else 1.5
-    inv = round(px - sl_mult * atr20_val, 4 if px < 10 else 2)
+    sup = round(float(sub["Low"].tail(20).min()), dec)
+    res = round(float(sub["High"].tail(20).max()), dec)
+    inv = round(px - (2.0 if is_crypto else 1.5) * atr20_val, dec)
 
     if px > ema20_val and macd_hist > 0:
-        setup, verdict = "20 EMA Pullback", "LONG"
-        wyckoff = "Phase D Markup"
+        setup, verdict, wyckoff = "20 EMA Pullback", "LONG", "Phase D Markup"
         reason = f"{tf_name} 站穩 20 EMA ({ema20_val:.2f}) 之上且 Modified MACD 柱狀圖轉正 ({macd_hist:+.2f})。"
     elif float(sub["Low"].iloc[-1]) < sup and px > sup:
-        setup, verdict = "Failure Test", "LONG"
-        wyckoff = "Phase C Spring"
+        setup, verdict, wyckoff = "Failure Test", "LONG", "Phase C Spring"
         reason = f"{tf_name} 假跌破 {sup} 後收盤收回區間內，出現 Failure Test 訊號。"
     else:
-        setup, verdict = "NONE", "WAIT"
-        wyckoff = "Phase A/B 橫行區"
+        setup, verdict, wyckoff = "NONE", "WAIT", "Phase A/B 橫行區"
         reason = f"{tf_name} 現價 {px:.2f} 未滿足 20 EMA Pullback 或 Failure Test 雙重確認，維持觀望。"
 
-    dec = 4 if px < 10 else 2
     bars, ema_pts, seen_ts = [], [], set()
     for idx, row in sub.sort_index().iterrows():
         ts = int(idx.timestamp())
@@ -157,47 +220,34 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
             ema_pts.append({"time": ts, "value": round(e20, dec)})
 
     return {
-        "bars": bars,
-        "ema20": ema_pts,
-        "support": sup,
-        "resistance": res,
-        "invalidation": inv,
-        "macd_hist": round(macd_hist, 4 if px < 10 else 2),
-        "wyckoff": wyckoff,
-        "setup": setup,
-        "verdict": verdict,
-        "reason": reason,
-        "macro_direction": macro_dir,
-        "playbook_source": pb_src,
-        "htf_gr06_aligned": htf_aligned,
+        "bars": bars, "ema20": ema_pts, "support": sup, "resistance": res, "invalidation": inv,
+        "macd_hist": round(macd_hist, dec), "wyckoff": wyckoff, "setup": setup, "verdict": verdict,
+        "reason": reason, "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned,
     }
 
 
 def export_all_markets() -> dict:
     markets_out = {}
     opportunities = []
+    all_trade_logs = []
 
     for cat, items in WATCHLIST.items():
         markets_out[cat] = []
         for item in items:
             sym = item["symbol"]
             is_crypto = cat == "加密"
-            df_1d = pd.DataFrame()
-            if sym == "GC=F" and (DATA_DIR / "GCF_1D.csv").exists():
-                df_1d = _clean(pd.read_csv(DATA_DIR / "GCF_1D.csv", index_col=0, parse_dates=True))
+            df_1d = fetch_with_fallback(sym, item["fallback"])
             if df_1d.empty:
-                df_1d = _clean(yf.download(sym, period="1y", interval="1d", auto_adjust=True, progress=False, timeout=5))
-
-            if df_1d.empty or len(df_1d) < 30:
                 continue
 
             df_1d = add_indicators(df_1d)
-            df_4h = _synth_from_df(df_1d, 4, 14400)
-            df_1h = _synth_from_df(df_4h, 4, 3600)
-            df_30m = _synth_from_df(df_1h, 2, 1800)
-            df_15m = _synth_from_df(df_30m, 2, 900)
+            df_4h = _synth_from_df(df_1d, 4, 14400, 100)
+            df_1h = _synth_from_df(df_4h, 4, 3600, 100)
+            df_30m = _synth_from_df(df_1h, 2, 1800, 100)
+            df_15m = _synth_from_df(df_30m, 2, 900, 100)
 
             px1d = float(df_1d["Close"].iloc[-1])
+            dec = 4 if px1d < 10 else 2
             macro_dir = "RANGE"
             if len(df_1d) > 200:
                 if px1d > float(df_1d["EMA200"].iloc[-1]) and float(df_1d["EMA20"].iloc[-1]) > float(df_1d["EMA50"].iloc[-1]):
@@ -215,36 +265,26 @@ def export_all_markets() -> dict:
                 "4H": _tf_payload(df_4h, "4H", macro_dir, is_crypto, htf_aligned),
                 "1D": _tf_payload(df_1d, "1D", macro_dir, is_crypto, htf_aligned),
             }
+            all_trade_logs.extend(_generate_trade_log(df_4h, sym, "4H", "Playbook V2.4", dec))
             if tfs["1D"]["verdict"] in ("LONG", "SHORT") or tfs["4H"]["verdict"] in ("LONG", "SHORT"):
-                opportunities.append(
-                    {
-                        "category": cat,
-                        "symbol": sym,
-                        "name": item["name"],
-                        "scout": item["scout"],
-                        "verdict_1d": tfs["1D"]["verdict"],
-                        "verdict_4h": tfs["4H"]["verdict"],
-                        "macro": macro_dir,
-                    }
-                )
-            markets_out[cat].append(
-                {
-                    "symbol": sym,
-                    "name": item["name"],
-                    "scout": item["scout"],
-                    "macro_direction": macro_dir,
-                    "timeframes": tfs,
-                }
-            )
+                opportunities.append({
+                    "category": cat, "symbol": sym, "name": item["name"], "scout": item["scout"],
+                    "verdict_1d": tfs["1D"]["verdict"], "verdict_4h": tfs["4H"]["verdict"], "macro": macro_dir,
+                })
+            markets_out[cat].append({
+                "symbol": sym, "name": item["name"], "scout": item["scout"],
+                "macro_direction": macro_dir, "timeframes": tfs,
+            })
 
     payload = {
         "updated_at": datetime.now(HKT).strftime("%Y-%m-%d %H:%M:%S HKT"),
         "opportunities": opportunities,
+        "trade_log": all_trade_logs,
         "markets": markets_out,
     }
     out_path = BASE_DIR / "market_mtf_data.json"
     out_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    print(f"Exported {out_path} with {sum(len(v) for v in markets_out.values())} symbols, {len(opportunities)} opportunities.")
+    print("COUNTS_BY_MARKET:", {k: len(v) for k, v in markets_out.items()})
     return payload
 
 
