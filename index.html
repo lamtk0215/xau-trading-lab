@@ -773,11 +773,14 @@
         timeVisible: currentTF !== '1D',
         secondsVisible: false,
         borderColor: border,
-        fixLeftEdge: true,
-        fixRightEdge: true,
+        fixLeftEdge: false,
+        fixRightEdge: false,
+        minBarSpacing: 2,
+        barSpacing: 8,
+        rightOffset: 2,
         tickMarkFormatter: (time) => formatAxisTick(time)
       },
-      rightPriceScale: { borderColor: border },
+      rightPriceScale: { borderColor: border, autoScale: true },
       crosshair: {
         vertLine: { color: muted, labelBackgroundColor: border },
         horzLine: { color: muted, labelBackgroundColor: border }
@@ -1188,7 +1191,10 @@
     }
     if (shouldFit) {
       chart.timeScale().fitContent();
+    } else if (sliceBars.length < 25) {
+      chart.timeScale().setVisibleLogicalRange({ from: Math.max(-2, sliceBars.length - 30), to: Math.max(25, sliceBars.length + 5) });
     }
+    chart.priceScale('right').applyOptions({ autoScale: true });
   }
 
   function addMarker(time, position, color, shape, text) {
