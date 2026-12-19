@@ -353,11 +353,29 @@
   }
 
   initChart();
-  fetch('./market_mtf_data.json?t=' + Date.now())
-    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  async function loadMarketData() {
+    const urls = [
+      './market_mtf_data.json?t=' + Date.now(),
+      './market_mtf_data.json',
+      './xau_mtf_data.json'
+    ];
+    let lastErr = null;
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { cache: 'no-store' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('Load failed');
+  }
+
+  loadMarketData()
     .then(data => {
       allData = data;
-      document.getElementById('updatedAt').innerText = `更新：${data.updated_at}`;
+      document.getElementById('updatedAt').innerText = `更新：${data.updated_at || '-'}`;
       populateCategories();
       renderRadar();
     })
