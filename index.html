@@ -188,6 +188,35 @@
       background: var(--bg);
       box-shadow: var(--shadow);
     }
+    .trade-reason-banner {
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.10);
+      color: var(--text);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .trade-reason-banner .trb-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .trade-reason-banner .trb-dir { color: var(--green); }
+    .trade-reason-banner .trb-sl { color: var(--red); }
+    .trade-reason-banner .trb-tp { color: var(--green); }
+    .trade-reason-banner .trb-entry { color: var(--blue); }
+    .trade-reason-banner .trb-reason { color: var(--muted); font-size: 0.82rem; }
+    .chart-click-hint {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+    }
     .chart-panel.is-fullscreen {
       position: fixed;
       inset: 0;
@@ -439,6 +468,8 @@
         <button class="icon-btn" id="fsToggleBtn" onclick="toggleChartFullscreen()" title="全螢幕圖表 (Esc 退出)" aria-label="全螢幕圖表">⛶</button>
       </div>
       <div id="chart"></div>
+      <div id="tradeReasonBanner" class="trade-reason-banner" style="display:none;" role="status" aria-live="polite"></div>
+      <div class="chart-click-hint">💡 提示：可直接點擊圖表上任何 K 棒作為回放起點（無需手動輸入日期）</div>
     </div>
 
     <div class="card">
@@ -745,6 +776,18 @@
       upColor: green, downColor: red, borderVisible: false, wickUpColor: green, wickDownColor: red
     });
     emaSeries = chart.addLineSeries({ color: accent, lineWidth: 2, title: '20 EMA' });
+
+    chart.subscribeClick((param) => {
+      if (!param || !param.time) return;
+      const item = getActiveItem();
+      const bars = item?.timeframes?.[currentTF]?.bars || [];
+      if (bars.length < 2) return;
+      const idx = bars.findIndex(b => b.time === param.time);
+      if (idx < 0) return;
+      stopPlayTimer();
+      showReplayNotice('');
+      startReplayAtIndex(idx);
+    });
 
     if (typeof ResizeObserver !== 'undefined') {
       chartResizeObserver = new ResizeObserver(() => resizeChartToContainer());
@@ -1078,16 +1121,42 @@
     simLogs = [];
     if (candleSeries && candleSeries.setMarkers) candleSeries.setMarkers([]);
     document.getElementById('manualPromptBox').style.display = 'none';
+    clearTradeReasonBanner();
     showReplayNotice('');
     setReplayStatus('待機', 'b-wait');
     updateKPIs();
     filterLog('ALL');
     const out = document.getElementById('replayOutcome');
     out.className = 'replay-outcome';
-    out.textContent = '選擇開始日期（例如 2026-11-23）後按 ▶ Play，系統會自動逐棒執行並統計賺／蝕單數。';
+    out.textContent = '選擇開始日期（例如 2026-11-23）或直接點擊圖表 K 棒後按 ▶ Play，系統會自動逐棒執行並統計賺／蝕單數。';
   }
 
-  function applyReplayChartAt(idx, d, bars) {
+  function clearTradeReasonBanner() {
+    const el = document.getElementById('tradeReasonBanner');
+    if (!el) return;
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+
+  function showTradeReasonBanner(trade) {
+    const el = document.getElementById('tradeReasonBanner');
+    if (!el || !trade) return;
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const timeStr = trade.entryTime ? formatChartTime(trade.entryTime) : '';
+    const slLabel = trade.partialDone ? '保本 BE' : '止蝕 SL';
+    el.innerHTML =
+      `<div class="trb-head">` +
+      `<span class="trb-dir">▲ ${esc(trade.dir)} 買入訊號</span>` +
+      (timeStr ? `<span class="sub">${esc(timeStr)}</span>` : '') +
+      `<span class="trb-entry">入場 @ ${Number(trade.entry).toFixed(2)}</span>` +
+      `<span class="trb-sl">${slLabel} ${Number(trade.sl).toFixed(2)}</span>` +
+      `<span class="trb-tp">止賺 TP ${Number(trade.tp).toFixed(2)}</span>` +
+      `</div>` +
+      `<div class="trb-reason">原因：${esc(trade.entryReason || '')}</div>`;
+    el.style.display = 'block';
+  }
+
+  function applyReplayChartAt(idx, d, bars, shouldFit = false) {
     const sliceBars = bars.slice(0, idx + 1);
     const cutoffTime = bars[idx].time;
     const sliceEma = (d.ema20 || []).filter(p => p.time <= cutoffTime);
@@ -1104,7 +1173,9 @@
         candleSeries.createPriceLine({ price: replayTrade.tp, color: readCssVar('--green', '#10b981'), lineWidth: 1, lineStyle: 2, title: '止賺 TP' })
       ];
     }
-    chart.timeScale().fitContent();
+    if (shouldFit) {
+      chart.timeScale().fitContent();
+    }
   }
 
   function addMarker(time, position, color, shape, text) {
@@ -1150,6 +1221,7 @@
   }
 
   function openNewTrade(idx, entry, sl, tp, slDist, entryTime, entryReason) {
+    clearTradeReasonBanner();
     const item = getActiveItem();
     replayTrade = {
       startIdx: idx,
@@ -1165,6 +1237,7 @@
       entryReason: entryReason || `${currentTF} 站穩 20 EMA 順勢回調突破`
     };
     addMarker(entryTime, 'belowBar', '#10b981', 'arrowUp', `BUY ${entry.toFixed(1)}`);
+    showTradeReasonBanner(replayTrade);
     applyReplayChartAt(idx, item.timeframes[currentTF], item.timeframes[currentTF].bars);
   }
 
@@ -1275,7 +1348,7 @@
         return;
       }
       openNewTrade(idx, entry, sl, tp, slDist, b.time, reason);
-      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：自動開倉 LONG @ ${entry.toFixed(2)}`;
+      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：自動開倉 LONG @ ${entry.toFixed(2)}｜${reason}`;
     }
   }
 
