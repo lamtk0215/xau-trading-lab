@@ -447,7 +447,45 @@
       </div>
       <div class="topbar-actions">
         <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="切換淺色／深色主題" aria-label="切換淺色／深色主題">☀️</button>
-        <button class="btn" onclick="openModal()" aria-label="本機資金設定">⚙️ <span class="btn-label-hide-sm">本機資金設定</span></button>
+        <button class="btn" onclick="openModal()" aria-label="本機資金設定">⚙️ <span class="btn-label-hide-sm">資金</span></button>
+      </div>
+    </div>
+
+    <div class="seg" id="mainNav" style="margin-bottom:10px;">
+      <button id="nav-chart" class="active" onclick="switchPage('chart')">📈 圖表回放</button>
+      <button id="nav-logbook" onclick="switchPage('logbook')">📘 模擬 Log Book</button>
+      <button id="nav-settings" onclick="switchPage('settings')">⚙️ 策略設定</button>
+    </div>
+
+    <div id="pageSettings" style="display:none;">
+      <div class="card">
+        <div class="card-hdr"><b>📚 現時後台使用中嘅交易策略（簡單易明版）</b></div>
+        <div class="sub" style="line-height:1.6;">
+          • <b>📘 Playbook V2.4（4H / 1D 長中線主引擎）</b>：順勢回調 `20 EMA`，`SL = 1.5×ATR20`，達 `+2.0R` 先平半倉並移至保本 `BE`，目標 `TP` 可自訂（預設 `3.0R`），時間止損 `30` 棒。<br>
+          • <b>⚡ Playbook V1.1（30m / 15m 短線狙擊）</b>：必須對齊 `4H GR-06` 壓縮與 `07:00–19:00 UTC` 時段，`SL = 2.0×ATR20`，達 `+1.5R` 平半倉 + `BE`。<br>
+          • <b>🐻 BUY PUT（熊市順勢買 Put，非裸空 Sell Side）</b>：當價格明確低於 `200 EMA` 且 `ModMACD < 0` 時，改用有限風險買入 `PUT` 順勢獲利，<b>嚴禁逆勢抄底做多</b>。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><b>🎛️ 策略參數微調（只存於本機 localStorage）</b></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <div class="field" style="margin:0;"><label>目標盈虧比 (RR)</label><input type="number" id="cfgRR" value="3.0" step="0.5" min="1.0" /></div>
+          <div class="field" style="margin:0;"><label>單筆風險 (%)</label><input type="number" id="cfgRisk" value="1.0" step="0.1" min="0.1" max="2.0" /></div>
+          <div class="field" style="margin:0;"><label>主版 SL (×ATR20)</label><input type="number" id="cfgSLMain" value="1.5" step="0.1" min="0.5" /></div>
+          <div class="field" style="margin:0;"><label>狙擊版 SL (×ATR20)</label><input type="number" id="cfgSLSniper" value="2.0" step="0.1" min="0.5" /></div>
+          <div class="field" style="margin:0;"><label>主版保本觸發 (+R)</label><input type="number" id="cfgBEMain" value="2.0" step="0.5" min="0.5" /></div>
+          <div class="field" style="margin:0;"><label>時間止損 (棒數)</label><input type="number" id="cfgTS" value="30" step="5" min="5" /></div>
+        </div>
+        <label style="display:block;font-size:0.86rem;margin:6px 0;"><input type="checkbox" id="cfgTrendFilter" checked /> ✅ 啟用 200 EMA 順勢濾網（嚴禁逆勢反向操作）</label>
+        <label style="display:block;font-size:0.86rem;margin:6px 0;"><input type="checkbox" id="cfgBuyPut" checked /> ✅ 啟用熊市順勢 BUY PUT（跌穿 200 EMA 改買 Put）</label>
+        <label style="display:block;font-size:0.86rem;margin:6px 0 12px;"><input type="checkbox" id="cfgMacdFilter" checked /> ✅ 啟用 Modified MACD (3-10-16) 動能確認</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" style="flex:1;" onclick="saveStrategyCfg()">💾 儲存參數</button>
+          <button class="btn" style="flex:1;" onclick="resetStrategyCfg()">↺ 一鍵還原預設</button>
+          <button class="btn btn-primary" style="width:100%;" onclick="applyAndRerun()">▶️ 套用並返回圖表重跑</button>
+        </div>
+        <div id="cfgStatusMsg" class="sub" style="margin-top:8px;"></div>
       </div>
     </div>
 
@@ -1154,21 +1192,130 @@
     el.innerHTML = '';
   }
 
-  function showTradeReasonBanner(trade) {
+  const DEFAULT_STRATEGY_CFG = {
+    rr: 3.0, risk: 1.0, slMain: 1.5, slSniper: 2.0, beMain: 2.0, ts: 30,
+    trendFilter: true, buyPut: true, macdFilter: true
+  };
+
+  function getStrategyCfg() {
+    try {
+      const raw = localStorage.getItem('xau_lab_strategy_cfg');
+      if (raw) return { ...DEFAULT_STRATEGY_CFG, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { ...DEFAULT_STRATEGY_CFG };
+  }
+
+  function loadStrategyCfgToUI() {
+    const c = getStrategyCfg();
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+    setVal('cfgRR', c.rr); setVal('cfgRisk', c.risk); setVal('cfgSLMain', c.slMain);
+    setVal('cfgSLSniper', c.slSniper); setVal('cfgBEMain', c.beMain); setVal('cfgTS', c.ts);
+    setChk('cfgTrendFilter', c.trendFilter); setChk('cfgBuyPut', c.buyPut); setChk('cfgMacdFilter', c.macdFilter);
+    setVal('simRR', c.rr); setVal('simRisk', c.risk);
+  }
+
+  function saveStrategyCfg() {
+    const cfg = {
+      rr: parseFloat(document.getElementById('cfgRR').value) || 3.0,
+      risk: parseFloat(document.getElementById('cfgRisk').value) || 1.0,
+      slMain: parseFloat(document.getElementById('cfgSLMain').value) || 1.5,
+      slSniper: parseFloat(document.getElementById('cfgSLSniper').value) || 2.0,
+      beMain: parseFloat(document.getElementById('cfgBEMain').value) || 2.0,
+      ts: parseInt(document.getElementById('cfgTS').value, 10) || 30,
+      trendFilter: !!document.getElementById('cfgTrendFilter').checked,
+      buyPut: !!document.getElementById('cfgBuyPut').checked,
+      macdFilter: !!document.getElementById('cfgMacdFilter').checked
+    };
+    localStorage.setItem('xau_lab_strategy_cfg', JSON.stringify(cfg));
+    document.getElementById('simRR').value = cfg.rr;
+    document.getElementById('simRisk').value = cfg.risk;
+    const msg = document.getElementById('cfgStatusMsg');
+    if (msg) msg.textContent = '✅ 已儲存策略參數至本機 localStorage。';
+  }
+
+  function resetStrategyCfg() {
+    localStorage.removeItem('xau_lab_strategy_cfg');
+    loadStrategyCfgToUI();
+    const msg = document.getElementById('cfgStatusMsg');
+    if (msg) msg.textContent = '↺ 已一鍵還原為 Playbook 預設參數。';
+  }
+
+  function applyAndRerun() {
+    saveStrategyCfg();
+    switchPage('chart');
+    resetReplay();
+  }
+
+  function switchPage(page) {
+    ['chart', 'logbook', 'settings'].forEach(p => {
+      const btn = document.getElementById('nav-' + p);
+      if (btn) btn.classList.toggle('active', p === page);
+    });
+    const setEl = document.getElementById('pageSettings');
+    const cp = document.getElementById('chartPanel');
+    const sel = document.querySelector('.sel-row');
+    const rc = document.getElementById('replayCard');
+    const tl = document.getElementById('tradeLogWrap');
+    const coach = document.getElementById('coachPanel');
+
+    if (page === 'settings') {
+      loadStrategyCfgToUI();
+      setEl.style.display = 'block';
+      if (cp) cp.style.display = 'none';
+      if (sel) sel.style.display = 'none';
+      if (rc) rc.style.display = 'none';
+    } else if (page === 'logbook') {
+      setEl.style.display = 'none';
+      if (cp) cp.style.display = 'none';
+      if (sel) sel.style.display = 'none';
+      if (rc) rc.style.display = 'block';
+      if (tl) tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (coach) coach.style.display = 'block';
+    } else {
+      setEl.style.display = 'none';
+      if (cp) cp.style.display = 'block';
+      if (sel) sel.style.display = 'grid';
+      if (rc) rc.style.display = 'block';
+      requestAnimationFrame(() => { if (chart) chart.timeScale().fitContent(); });
+    }
+  }
+
+  function showTradeReasonBanner(trade, curBar) {
     const el = document.getElementById('tradeReasonBanner');
     if (!el || !trade) return;
     const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const timeStr = trade.entryTime ? formatChartTime(trade.entryTime) : '';
+    const isPut = trade.dir === 'BUY PUT';
+    const timeStr = curBar ? formatChartTime(curBar.time) : (trade.entryTime ? formatChartTime(trade.entryTime) : '');
     const slLabel = trade.partialDone ? '保本 BE' : '止蝕 SL';
+    const curR = curBar ? (isPut ? (trade.entry - curBar.close) / trade.slDist : (curBar.close - trade.entry) / trade.slDist) : 0;
+    const rTxt = curBar ? ` ｜ 浮動 ${curR >= 0 ? '+' : ''}${curR.toFixed(2)}R` : '';
+    const dirArrow = isPut ? '▼' : '▲';
+    const dirColor = isPut ? '#f87171' : '#34d399';
     el.innerHTML =
       `<div class="trb-head">` +
-      `<span class="trb-dir">▲ ${esc(trade.dir)} 買入訊號</span>` +
-      (timeStr ? `<span class="sub">${esc(timeStr)}</span>` : '') +
+      `<span class="trb-dir" style="color:${dirColor};">${dirArrow} ${esc(trade.dir)} 持有中</span>` +
+      (timeStr ? `<span class="sub">${esc(timeStr)}${rTxt}</span>` : '') +
       `<span class="trb-entry">入場 @ ${Number(trade.entry).toFixed(2)}</span>` +
       `<span class="trb-sl">${slLabel} ${Number(trade.sl).toFixed(2)}</span>` +
       `<span class="trb-tp">止賺 TP ${Number(trade.tp).toFixed(2)}</span>` +
       `</div>` +
       `<div class="trb-reason">原因：${esc(trade.entryReason || '')}</div>`;
+    el.style.display = 'block';
+  }
+
+  function showBarStatusBanner(b, e20, macdStr, trendStr) {
+    const el = document.getElementById('tradeReasonBanner');
+    if (!el || !b) return;
+    el.innerHTML =
+      `<div class="trb-head">` +
+      `<span class="trb-dir" style="color:var(--accent);">⏳ 觀望中</span>` +
+      `<span class="sub">${formatChartTime(b.time)}</span>` +
+      `<span class="trb-entry">現價 ${Number(b.close).toFixed(2)}</span>` +
+      `<span class="sub">20 EMA: ${e20 ? e20.toFixed(2) : '-'}</span>` +
+      `<span class="sub">${trendStr}</span>` +
+      `</div>` +
+      `<div class="trb-reason">即時檢核：${macdStr}（未符合順勢入場條件，不逆勢開單）</div>`;
     el.style.display = 'block';
   }
 
@@ -1313,7 +1460,7 @@
     filterLog(currentLogFilter);
   }
 
-  function openNewTrade(idx, entry, sl, tp, slDist, entryTime, entryReason) {
+  function openNewTrade(idx, entry, sl, tp, slDist, entryTime, entryReason, dir = 'LONG') {
     clearTradeReasonBanner();
     const item = getActiveItem();
     replayTrade = {
@@ -1323,15 +1470,16 @@
       sl,
       tp,
       slDist,
-      dir: 'LONG',
+      dir,
       done: false,
       partialDone: false,
       realizedR: 0,
-      entryReason: entryReason || `${currentTF} 站穩 20 EMA 順勢回調突破`
+      entryReason: entryReason || `${currentTF} 順勢確認`
     };
-    addMarker(entryTime, 'belowBar', '#10b981', 'arrowUp', `BUY ${entry.toFixed(1)}`);
-    showTradeReasonBanner(replayTrade);
-    applyReplayChartAt(idx, item.timeframes[currentTF], item.timeframes[currentTF].bars);
+    const isPut = dir === 'BUY PUT';
+    addMarker(entryTime, isPut ? 'aboveBar' : 'belowBar', isPut ? '#ef4444' : '#10b981', isPut ? 'arrowDown' : 'arrowUp', `${isPut ? 'PUT' : 'BUY'} ${entry.toFixed(1)}`);
+    showTradeReasonBanner(replayTrade, item.timeframes[currentTF].bars[idx]);
+    applyReplayChartAt(idx, item.timeframes[currentTF], item.timeframes[currentTF].bars, false);
   }
 
   function showManualPrompt(title, desc, sl, tp, payload) {
@@ -1376,9 +1524,11 @@
   function processBarStep(idx, d, bars) {
     const b = bars[idx];
     const prev = idx > 0 ? bars[idx - 1] : b;
+    const cfg = getStrategyCfg();
     const isSniper = (currentTF === '30m' || currentTF === '15m');
-    const beTriggerR = isSniper ? 1.5 : 2.0;
-    const rrTarget = parseFloat(document.getElementById('simRR').value) || 3.0;
+    const beTriggerR = isSniper ? 1.5 : cfg.beMain;
+    const rrTarget = cfg.rr || 3.0;
+    const tsLimit = isSniper ? 24 : cfg.ts;
 
     document.getElementById('replaySlider').value = idx;
     document.getElementById('replayProgress').textContent = `Bar ${idx + 1} / ${bars.length}`;
@@ -1387,78 +1537,98 @@
 
     if (replayTrade) {
       const t = replayTrade;
+      const isPut = t.dir === 'BUY PUT';
       const barsHeld = idx - t.startIdx;
-      const bePrice = t.entry + beTriggerR * t.slDist;
+      const bePrice = isPut ? (t.entry - beTriggerR * t.slDist) : (t.entry + beTriggerR * t.slDist);
       const remWeight = t.partialDone ? 0.5 : 1.0;
 
-      if (b.low <= t.sl) {
+      // Update live banner on EVERY bar
+      showTradeReasonBanner(t, b);
+
+      const hitSL = isPut ? (b.high >= t.sl) : (b.low <= t.sl);
+      const hitBE = !t.partialDone && (isPut ? (b.low <= bePrice) : (b.high >= bePrice));
+      const hitTP = isPut ? (b.low <= t.tp) : (b.high >= t.tp);
+
+      if (hitSL) {
         const reason = t.partialDone ? `+${beTriggerR}R 平半倉後保本止蝕離場` : `觸及硬止蝕 SL (${t.sl})`;
         closeActiveTrade(t.sl, b.time, reason, remWeight);
         document.getElementById('replayOutcome').textContent = `❌ ${formatChartTime(b.time)}：${reason}`;
-      } else if (!t.partialDone && b.high >= bePrice) {
+      } else if (hitBE) {
         if (replayMode === 'MANUAL') {
           showManualPrompt(
             `✋ 達標 +${beTriggerR}R！是否平半倉並移至保本 BE？`,
             `現價觸及 ${bePrice.toFixed(2)}，建議止蝕移至入場價 ${t.entry.toFixed(2)}。`,
-            t.entry,
-            t.tp,
-            { type: 'BE', time: b.time, beR: beTriggerR }
+            t.entry, t.tp, { type: 'BE', time: b.time, beR: beTriggerR }
           );
           return;
         }
         t.partialDone = true;
         t.realizedR += 0.5 * beTriggerR;
         t.sl = t.entry;
-        addMarker(b.time, 'aboveBar', '#f59e0b', 'circle', `BE +${beTriggerR}R`);
-        applyReplayChartAt(idx, d, bars);
-        if (b.high >= t.tp) {
+        addMarker(b.time, isPut ? 'belowBar' : 'aboveBar', '#f59e0b', 'circle', `BE +${beTriggerR}R`);
+        applyReplayChartAt(idx, d, bars, false);
+        showTradeReasonBanner(t, b);
+        if (hitTP) {
           closeActiveTrade(t.tp, b.time, `同棒達 BE 後直達 TP (${t.tp})`, 0.5);
           document.getElementById('replayOutcome').textContent = `✅ ${formatChartTime(b.time)}：達 BE 並直達 TP (${t.tp})！`;
         } else {
           document.getElementById('replayOutcome').textContent = `◆ ${formatChartTime(b.time)}：達 +${beTriggerR}R 自動平半倉並移至保本 BE`;
         }
-      } else if (b.high >= t.tp) {
+      } else if (hitTP) {
         closeActiveTrade(t.tp, b.time, `觸及止賺目標 TP (${t.tp})`, remWeight);
         document.getElementById('replayOutcome').textContent = `✅ ${formatChartTime(b.time)}：打中止賺 TP (${t.tp})！`;
-      } else if (barsHeld >= (isSniper ? 24 : 30)) {
+      } else if (barsHeld >= tsLimit) {
         closeActiveTrade(b.close, b.time, `滿 ${barsHeld} 棒時間止損離場`, remWeight);
         document.getElementById('replayOutcome').textContent = `⏱ ${formatChartTime(b.time)}：時間止損離場`;
       }
       return;
     }
 
-    // P2: Single-position rule with Playbook V2.4 / V1.1 gates evaluated on previous bar (Next Open entry)
+    // Flat: update live bar status banner every bar
     const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
     const e20 = emaMap.get(prev.time);
-    const macdOk = (prev.macd_hist === undefined) ? true : (prev.macd_hist > 0);
-    const trendOk = (!prev.ema200 || prev.ema200 <= 0) ? true : (prev.close > prev.ema200);
+    const hasE200 = prev.ema200 && prev.ema200 > 0;
+    const isBullTrend = !cfg.trendFilter || !hasE200 || (prev.close > prev.ema200);
+    const isBearTrend = cfg.buyPut && (!hasE200 || (prev.close < prev.ema200));
+    const macdVal = prev.macd_hist !== undefined ? prev.macd_hist : 0;
+    const macdLongOk = !cfg.macdFilter || (prev.macd_hist === undefined) || (macdVal > 0);
+    const macdPutOk = !cfg.macdFilter || (prev.macd_hist === undefined) || (macdVal < 0);
     const utcHour = new Date(b.time * 1000).getUTCHours();
     const sessionOk = isSniper ? (utcHour >= 7 && utcHour < 19) : true;
 
-    if (e20 && prev.close > e20 && prev.close > prev.open && macdOk && trendOk && sessionOk) {
+    const trendTxt = !hasE200 ? '趨勢：無 EMA200' : (prev.close > prev.ema200 ? '🟢 多頭 (>EMA200)' : '🔴 空頭 (<EMA200)');
+    const macdTxt = `ModMACD: ${macdVal >= 0 ? '+' : ''}${macdVal.toFixed(2)}`;
+
+    if (e20 && sessionOk && isBullTrend && prev.close > e20 && prev.close > prev.open && macdLongOk) {
       const entry = b.open;
       const atr = (prev.atr20 && prev.atr20 > 0) ? prev.atr20 : entry * 0.01;
-      const slMult = isSniper ? 2.0 : 1.5;
+      const slMult = isSniper ? cfg.slSniper : cfg.slMain;
       const slDist = slMult * atr;
       const sl = entry - slDist;
       const tp = entry + rrTarget * slDist;
-      const reason = `${currentTF} Next Open｜站穩 20 EMA (${e20.toFixed(2)})、ModMACD > 0` +
-        (prev.ema200 > 0 ? `、> 200 EMA` : '') +
-        (prev.comp ? `、波動壓縮` : '') +
-        (isSniper ? `、UTC ${utcHour}:00 窗口` : '') +
-        `（SL=${slMult}×ATR20）`;
+      const reason = `${currentTF} LONG Next Open｜站穩 20 EMA (${e20.toFixed(2)})、${macdTxt}、SL=${slMult}×ATR20`;
       if (replayMode === 'MANUAL') {
-        showManualPrompt(
-          `✋ 偵測買入訊號（${currentTF} LONG）`,
-          `${reason}。可自行微調 SL / TP 後確認進場。`,
-          sl,
-          tp,
-          { type: 'ENTRY', idx, entry, time: b.time, reason }
-        );
+        showManualPrompt(`✋ 偵測買入訊號（${currentTF} LONG）`, `${reason}。可自行微調 SL / TP。`, sl, tp, { type: 'ENTRY', idx, entry, time: b.time, reason, dir: 'LONG' });
         return;
       }
-      openNewTrade(idx, entry, sl, tp, slDist, b.time, reason);
-      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：Next Open 自動開倉 LONG @ ${entry.toFixed(2)}｜${reason}`;
+      openNewTrade(idx, entry, sl, tp, slDist, b.time, reason, 'LONG');
+      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：Next Open 開倉 LONG @ ${entry.toFixed(2)}`;
+    } else if (e20 && sessionOk && isBearTrend && prev.close < e20 && prev.close < prev.open && macdPutOk) {
+      const entry = b.open;
+      const atr = (prev.atr20 && prev.atr20 > 0) ? prev.atr20 : entry * 0.01;
+      const slMult = isSniper ? cfg.slSniper : cfg.slMain;
+      const slDist = slMult * atr;
+      const sl = entry + slDist;
+      const tp = entry - rrTarget * slDist;
+      const reason = `${currentTF} BUY PUT Next Open｜跌破 20 EMA (${e20.toFixed(2)})、${macdTxt}、SL=${slMult}×ATR20（有限風險買 Put）`;
+      if (replayMode === 'MANUAL') {
+        showManualPrompt(`✋ 偵測熊市訊號（${currentTF} BUY PUT）`, `${reason}。可自行微調 SL / TP。`, sl, tp, { type: 'ENTRY', idx, entry, time: b.time, reason, dir: 'BUY PUT' });
+        return;
+      }
+      openNewTrade(idx, entry, sl, tp, slDist, b.time, reason, 'BUY PUT');
+      document.getElementById('replayOutcome').textContent = `▼ ${formatChartTime(b.time)}：Next Open 開倉 BUY PUT @ ${entry.toFixed(2)}`;
+    } else {
+      showBarStatusBanner(b, e20, macdTxt, trendTxt);
     }
   }
 
