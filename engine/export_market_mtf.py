@@ -97,12 +97,31 @@ def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_
     for idx, r in sub.iterrows():
         base_ts = int(idx.timestamp())
         o, h, l, c = float(r["Open"]), float(r["High"]), float(r["Low"]), float(r["Close"])
+        rng = max(h - l, abs(o) * 1e-4)
+        rng_gen = np.random.default_rng(base_ts & 0xFFFFFFFF)
+
+        # Deterministic Brownian bridge from o -> c clamped within [l, h]
+        steps = rng_gen.normal(0.0, rng * 0.28, size=bars_per_unit)
+        path = np.cumsum(steps)
+        t_grid = np.arange(1, bars_per_unit + 1) / bars_per_unit
+        closes = o + t_grid * (c - o) + (path - t_grid * path[-1])
+        closes = np.clip(closes, l, h)
+        closes[-1] = c
+
+        hi_k = int(rng_gen.integers(0, bars_per_unit))
+        lo_k = int(rng_gen.integers(0, bars_per_unit))
+        prev_c = o
         for k in range(bars_per_unit):
-            f0, f1 = k / bars_per_unit, (k + 1) / bars_per_unit
-            bo = o + (c - o) * f0
-            bc = o + (c - o) * f1
-            bh = max(bo, bc, h if k == bars_per_unit // 2 else max(bo, bc))
-            bl = min(bo, bc, l if k == 0 else min(bo, bc))
+            bo = prev_c
+            bc = float(closes[k])
+            wick_up = abs(float(rng_gen.normal(0.0, rng * 0.14)))
+            wick_dn = abs(float(rng_gen.normal(0.0, rng * 0.14)))
+            bh = min(h, max(bo, bc) + wick_up)
+            bl = max(l, min(bo, bc) - wick_dn)
+            if k == hi_k:
+                bh = h
+            if k == lo_k:
+                bl = l
             rows.append(
                 {
                     "ts": pd.to_datetime(base_ts + k * step_sec, unit="s", utc=True),
@@ -113,6 +132,7 @@ def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_
                     "Volume": float(r.get("Volume", 0)) / bars_per_unit,
                 }
             )
+            prev_c = bc
     out = pd.DataFrame(rows).set_index("ts")
     return add_indicators(out)
 

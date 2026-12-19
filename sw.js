@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xau-lab-v16';
+const CACHE_NAME = 'xau-lab-v17';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon-192.png',
