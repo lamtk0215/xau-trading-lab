@@ -69,15 +69,17 @@
     <select id="symSelect" onchange="renderCurrent()"></select>
   </div>
 
-  <div class="seg">
-    <button id="btn-15m" onclick="selectTF('15m')">15m</button>
-    <button id="btn-30m" onclick="selectTF('30m')">30m</button>
-    <button id="btn-1H" onclick="selectTF('1H')">1H</button>
-    <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
-    <button id="btn-1D" onclick="selectTF('1D')">1D</button>
-  </div>
+  <div style="position:sticky;top:env(safe-area-inset-top);z-index:20;background:var(--bg);padding-top:4px;padding-bottom:4px;">
+    <div class="seg">
+      <button id="btn-15m" onclick="selectTF('15m')">15m</button>
+      <button id="btn-30m" onclick="selectTF('30m')">30m</button>
+      <button id="btn-1H" onclick="selectTF('1H')">1H</button>
+      <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
+      <button id="btn-1D" onclick="selectTF('1D')">1D</button>
+    </div>
 
-  <div id="chart"></div>
+    <div id="chart"></div>
+  </div>
 
   <div class="card">
     <div class="card-hdr">
@@ -87,6 +89,18 @@
     <div class="sub" id="scoutInfo">-</div>
     <div style="margin-top:6px;font-size:0.88rem;" id="reasonText">-</div>
     <div class="sub" style="margin-top:6px;" id="levelsText">-</div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><b>⏪ 歷史回放與模擬下單 (Time-Travel Replay)</b></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+      <input type="date" id="replayDate" onchange="setReplayDate()" style="flex:1;padding:7px;border-radius:8px;border:1px solid var(--border);background:#0f172a;color:var(--text);" />
+      <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶️ Play</button>
+      <button class="btn" onclick="stepReplay()">⏭ +1棒</button>
+      <button class="btn" onclick="resetReplay()">↺ 重設</button>
+    </div>
+    <div id="replayProposal" class="sub" style="font-size:0.84rem;">選擇日期即可回到當日 K 線，查看 AI 建議入場位、止蝕與止賺位。</div>
+    <div id="replayOutcome" style="margin-top:6px;font-size:0.86rem;font-weight:700;"></div>
   </div>
 
   <div class="card">
@@ -350,6 +364,91 @@
       `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ MDD：<b>${mdd.toFixed(2)}%</b>`;
     document.getElementById('tradeLogWrap').style.display = 'block';
     filterLog('ALL');
+  }
+
+  let replayIdx = -1, playTimer = null, replayTrade = null;
+
+  function setReplayDate() {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const d = item.timeframes[currentTF], bars = d.bars || [];
+    const dateStr = document.getElementById('replayDate').value;
+    if (!dateStr || bars.length < 5) return;
+    const targetTs = Math.floor(new Date(dateStr + 'T23:59:59Z').getTime() / 1000);
+    let idx = bars.findIndex(b => b.time >= targetTs);
+    if (idx < 1) idx = Math.min(20, bars.length - 2);
+    replayIdx = idx;
+    const entry = bars[idx].close;
+    const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
+    const e20 = emaMap.get(bars[idx].time) || entry;
+    const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
+    const sl = parseFloat((entry - slDist).toFixed(2));
+    const tp = parseFloat((entry + 2.0 * slDist).toFixed(2));
+    replayTrade = { startIdx: idx, entry, sl, tp, slDist, done: false };
+
+    candleSeries.setData(bars.slice(0, idx + 1));
+    emaSeries.setData((d.ema20 || []).filter(p => p.time <= bars[idx].time));
+    priceLines.forEach(l => candleSeries.removePriceLine(l));
+    priceLines = [
+      candleSeries.createPriceLine({ price: entry, color: '#38bdf8', lineWidth: 1, lineStyle: 0, title: '建議入場' }),
+      candleSeries.createPriceLine({ price: sl, color: '#ef4444', lineWidth: 1, lineStyle: 2, title: '止蝕 SL' }),
+      candleSeries.createPriceLine({ price: tp, color: '#10b981', lineWidth: 1, lineStyle: 2, title: '止賺 TP (2R)' })
+    ];
+    chart.timeScale().fitContent();
+    document.getElementById('replayProposal').innerHTML =
+      `📅 <b>${dateStr}</b> AI 建議：<b>LONG</b> ｜ 入場：<b>${entry}</b> ｜ 止蝕：<b>${sl}</b> ｜ 止賺：<b>${tp}</b>`;
+    document.getElementById('replayOutcome').innerText = '按 ▶️ Play 或 ⏭ +1棒 觀看後續走勢...';
+  }
+
+  function stepReplay() {
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF] || !replayTrade || replayTrade.done) return;
+    const d = item.timeframes[currentTF], bars = d.bars || [];
+    if (replayIdx >= bars.length - 1) {
+      replayTrade.done = true;
+      if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+      return;
+    }
+    replayIdx++;
+    const b = bars[replayIdx];
+    candleSeries.update(b);
+    const barsHeld = replayIdx - replayTrade.startIdx;
+    const daysHeld = (barsHeld * (currentTF === '1D' ? 1 : currentTF === '4H' ? 4/24 : currentTF === '1H' ? 1/24 : 0.02)).toFixed(1);
+    const cfg = getLocalCap();
+    const riskHKD = cfg.cap * (cfg.risk / 100);
+
+    if (b.low <= replayTrade.sl) {
+      replayTrade.done = true;
+      const lossHKD = Math.round(-1.0 * riskHKD);
+      document.getElementById('replayOutcome').innerHTML = `<span style="color:#f87171;">❌ 第 ${barsHeld} 棒（約 ${daysHeld} 日）打中止蝕！虧損：-1.00R (HK$${lossHKD.toLocaleString()})</span>`;
+    } else if (b.high >= replayTrade.tp) {
+      replayTrade.done = true;
+      const winHKD = Math.round(2.0 * riskHKD);
+      document.getElementById('replayOutcome').innerHTML = `<span style="color:#34d399;">✅ 第 ${barsHeld} 棒（約 ${daysHeld} 日）打中止賺！獲利：+2.00R (+HK$${winHKD.toLocaleString()})</span>`;
+    } else {
+      const curR = ((b.close - replayTrade.entry) / replayTrade.slDist).toFixed(2);
+      document.getElementById('replayOutcome').innerHTML = `⏳ 第 ${barsHeld} 棒（約 ${daysHeld} 日）｜ 浮動盈虧：<b>${curR >= 0 ? '+' : ''}${curR}R</b>`;
+    }
+    if (replayTrade.done && playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+  }
+
+  function togglePlay() {
+    if (playTimer) {
+      clearInterval(playTimer); playTimer = null;
+      document.getElementById('playBtn').innerText = '▶️ Play';
+      return;
+    }
+    if (!replayTrade) setReplayDate();
+    document.getElementById('playBtn').innerText = '⏸ Pause';
+    playTimer = setInterval(stepReplay, 250);
+  }
+
+  function resetReplay() {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+    replayTrade = null; replayIdx = -1;
+    document.getElementById('replayOutcome').innerText = '';
+    renderCurrent();
   }
 
   initChart();
