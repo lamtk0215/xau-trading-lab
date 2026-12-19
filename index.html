@@ -566,6 +566,15 @@
         </div>
         <div id="tradeLogList" style="max-height:260px;overflow-y:auto;"><div class="sub">尚未有交易紀錄，按 ▶ Play 開始回放。</div></div>
       </div>
+
+      <div id="coachPanel" style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-subtle, rgba(15,23,42,0.55));">
+        <div class="card-hdr">
+          <b>🧠 AI 交易檢討與策略調整面板</b>
+          <span class="badge b-info" id="coachCountBadge">已累積 0 / 10 筆</span>
+        </div>
+        <div id="coachLatest" class="sub" style="font-size:0.84rem;">每完成一筆交易，這裡會自動列出：<b>買入原因</b>、<b>賣出原因</b> 及 <b>虧損反省</b>。</div>
+        <div id="coachReport10" style="display:none;margin-top:10px;padding:10px;border-radius:8px;border:1px solid var(--accent);background:rgba(245,158,11,0.12);font-size:0.84rem;"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -1189,6 +1198,64 @@
     }
   }
 
+  let coachLogs = [];
+  function diagnoseLoss(t, exitReason, frictionR, totalR, macroDir) {
+    if (totalR >= 0) return { tag: 'WIN', text: '紀律達標，按規則獲利出場。' };
+    if (macroDir === 'BEARISH') return { tag: 'COUNTER_TREND', text: '大週期處於空頭 (BEARISH)，逆勢做多勝率低；建議嚴守 1D > 200 EMA 順勢濾網，空頭期改為觀望。' };
+    if (frictionR >= 0.20) return { tag: 'FRICTION', text: `摩擦成本過高 (-${frictionR.toFixed(2)}R)，吃掉邊際；建議轉往較大週期 (4H/1D) 或只在高流動性時段交易。` };
+    if (exitReason.includes('硬止蝕')) return { tag: 'SL_TIGHT', text: '進場後未見跟隨即觸及硬止蝕；可能是 20 EMA 橫行假突破，建議加嚴 MACD 動能確認或放寬至 2.0×ATR20。' };
+    if (exitReason.includes('時間止損')) return { tag: 'TIME_STOP', text: '動能不足導致時間止損；建議配合 4H GR-06 波動壓縮條件，避開無趨勢盤整區。' };
+    return { tag: 'OTHER', text: '單筆隨機止損；持續累積至 10 筆以統計主要錯誤來源。' };
+  }
+
+  function updateCoachPanel() {
+    const badge = document.getElementById('coachCountBadge');
+    const latestEl = document.getElementById('coachLatest');
+    const repEl = document.getElementById('coachReport10');
+    if (!badge || !latestEl || !repEl) return;
+
+    badge.textContent = `已累積 ${coachLogs.length} / 10 筆`;
+    if (coachLogs.length === 0) {
+      latestEl.innerHTML = '每完成一筆交易，這裡會自動列出：<b>買入原因</b>、<b>賣出原因</b> 及 <b>虧損反省</b>。';
+      repEl.style.display = 'none';
+      return;
+    }
+    const last = coachLogs[0];
+    const col = last.totalR >= 0 ? 'var(--green)' : 'var(--red)';
+    latestEl.innerHTML = `
+      <div style="border-left:4px solid ${col};padding-left:8px;">
+        <div><b>最新一單 (${last.symbol} ${last.timeframe})：</b><span style="color:${col};font-weight:700;">${last.totalR >= 0 ? '+' : ''}${last.totalR.toFixed(2)}R</span></div>
+        <div>📥 <b>買入原因：</b>${last.entryReason}</div>
+        <div>📤 <b>賣出原因：</b>${last.exitReason}</div>
+        <div>🪞 <b>反省：</b>${last.reflection}</div>
+      </div>`;
+
+    if (coachLogs.length >= 10) {
+      const counts = { COUNTER_TREND: 0, FRICTION: 0, SL_TIGHT: 0, TIME_STOP: 0, OTHER: 0 };
+      let wins = 0;
+      coachLogs.forEach(c => {
+        if (c.totalR >= 0) wins++;
+        else counts[c.tag] = (counts[c.tag] || 0) + 1;
+      });
+      const wr = ((wins / coachLogs.length) * 100).toFixed(1);
+      const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const adviceMap = {
+        COUNTER_TREND: '【首要問題：逆勢做多】太多虧損單發生在 BEARISH 大週期。建議：只在 `1D > 200 EMA` 且趨勢向上時開多單。',
+        SL_TIGHT: '【首要問題：止蝕過緊 / 假突破】過多單直接打中硬止蝕。建議：要求 `Modified MACD` 明確拐頭轉正，或把 SL 放寬至 `2.0×ATR20`。',
+        FRICTION: '【首要問題：摩擦成本過高】點差與持倉費吞噬期望值。建議：停用短週期 `15m/30m` 單獨開倉，集中於 `4H / 1D`。',
+        TIME_STOP: '【首要問題：盤整消耗】太多單在橫行區被時間止損洗出場。建議：加入 `4H GR-06 波動壓縮 (ATR5 < ATR20)` 過濾。',
+        OTHER: '【首要問題：需再觀察】虧損分散，請檢查進場是否偏離 20 EMA 過遠。'
+      };
+      repEl.style.display = 'block';
+      repEl.innerHTML = `
+        <div style="font-weight:700;margin-bottom:4px;">🔍 滿 10 筆策略診斷報告（共 ${coachLogs.length} 筆｜勝率 ${wr}%）</div>
+        <div>${adviceMap[topEntry[0]] || adviceMap.OTHER}</div>
+        <div class="sub" style="margin-top:4px;">（註：依 AGENTS.md 紀律，未經你書面批准系統不會擅自修改既有 Playbook 參數。）</div>`;
+    } else {
+      repEl.style.display = 'none';
+    }
+  }
+
   function closeActiveTrade(exitPrice, exitTime, exitReason, remWeight) {
     const t = replayTrade;
     if (!t) return;
@@ -1211,6 +1278,15 @@
 
     const item = getActiveItem();
     const d = item.timeframes[currentTF];
+    const diag = diagnoseLoss(t, exitReason, frictionR, totalR, d.macro_direction || 'RANGE');
+    coachLogs.unshift({
+      symbol: item.symbol, timeframe: currentTF, totalR,
+      entryReason: t.entryReason,
+      exitReason: `${exitReason}（已扣摩擦 -${frictionR.toFixed(2)}R）`,
+      tag: diag.tag, reflection: diag.text
+    });
+    updateCoachPanel();
+
     simLogs.unshift({
       symbol: item.symbol,
       timeframe: currentTF,
@@ -1222,7 +1298,7 @@
       pnl_hkd_demo: pnlHKD,
       status: totalR >= 0 ? 'WIN' : 'LOSS',
       entry_reason: t.entryReason,
-      exit_reason: `${exitReason}（已扣摩擦 -${frictionR.toFixed(2)}R）`
+      exit_reason: `${exitReason}（已扣摩擦 -${frictionR.toFixed(2)}R）｜反省：${diag.text}`
     });
     addMarker(exitTime, 'aboveBar', totalR >= 0 ? '#10b981' : '#ef4444', 'arrowDown', totalR >= 0 ? `TP ${totalR.toFixed(1)}R` : `SL ${totalR.toFixed(1)}R`);
     replayTrade = null;
