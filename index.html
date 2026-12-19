@@ -764,6 +764,8 @@
         timeVisible: currentTF !== '1D',
         secondsVisible: false,
         borderColor: border,
+        fixLeftEdge: true,
+        fixRightEdge: true,
         tickMarkFormatter: (time) => formatAxisTick(time)
       },
       rightPriceScale: { borderColor: border },
@@ -870,7 +872,9 @@
     if (d.resistance) priceLines.push(candleSeries.createPriceLine({ price: d.resistance, color: red, lineWidth: 1, lineStyle: 2, title: '阻力' }));
     if (d.support) priceLines.push(candleSeries.createPriceLine({ price: d.support, color: green, lineWidth: 1, lineStyle: 2, title: '支持' }));
     if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: yellow, lineWidth: 1, lineStyle: 0, title: '失效位' }));
-    chart.timeScale().fitContent();
+    requestAnimationFrame(() => {
+      if (chart) chart.timeScale().fitContent();
+    });
 
     const isSniper = (currentTF === '30m' || currentTF === '15m');
     const pbBadge = isSniper ? '⚡ Playbook V1.1（短線狙擊）' : '📘 Playbook V2.4（長中線核心）';
