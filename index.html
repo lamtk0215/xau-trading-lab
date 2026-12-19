@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -10,131 +10,546 @@
   <title>Multi-Asset Trading Lab｜多資產決策 PWA</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('xau_lab_theme');
+        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0f172a');
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    :root {
-      --bg: #0f172a; --card: #1e293b; --border: #334155;
-      --text: #f8fafc; --muted: #94a3b8; --accent: #fbbf24;
-      --green: #10b981; --red: #ef4444; --yellow: #f59e0b;
+    :root,
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-elevated: #243247;
+      --input-bg: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #fbbf24;
+      --accent-ink: #0f172a;
+      --green: #10b981;
+      --green-text: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.16);
+      --green-border: rgba(16, 185, 129, 0.42);
+      --red: #ef4444;
+      --red-text: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --red-border: rgba(239, 68, 68, 0.42);
+      --yellow: #f59e0b;
+      --yellow-text: #fbbf24;
+      --yellow-bg: rgba(245, 158, 11, 0.16);
+      --yellow-border: rgba(245, 158, 11, 0.42);
+      --blue: #38bdf8;
+      --chart-grid: #1e293b;
+      --modal-backdrop: rgba(2, 6, 23, 0.72);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+      --opp-text: #6ee7b7;
     }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-elevated: #f8fafc;
+      --input-bg: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #b45309;
+      --accent-ink: #ffffff;
+      --green: #059669;
+      --green-text: #047857;
+      --green-bg: rgba(5, 150, 105, 0.11);
+      --green-border: rgba(5, 150, 105, 0.35);
+      --red: #dc2626;
+      --red-text: #b91c1c;
+      --red-bg: rgba(220, 38, 38, 0.10);
+      --red-border: rgba(220, 38, 38, 0.32);
+      --yellow: #d97706;
+      --yellow-text: #92400e;
+      --yellow-bg: rgba(217, 119, 6, 0.12);
+      --yellow-border: rgba(217, 119, 6, 0.35);
+      --blue: #0284c7;
+      --chart-grid: #e2e8f0;
+      --modal-backdrop: rgba(15, 23, 42, 0.45);
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --opp-text: #047857;
+    }
+
     * { box-sizing: border-box; }
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
-      padding: calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
+      padding: calc(12px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom));
+      transition: background 0.18s ease, color 0.18s ease;
     }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); }
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    h1 { font-size: 1.15rem; margin: 0; color: var(--accent); letter-spacing: -0.01em; }
     .sub { font-size: 0.76rem; color: var(--muted); }
     .sel-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-bottom: 10px; }
-    select {
-      width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--card); color: var(--text); font-size: 0.88rem; font-weight: 600;
+    select, input[type="date"], input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-family: inherit;
     }
-    .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+    select { background: var(--card); font-weight: 600; }
+
+    /* Chart Panel & Fullscreen */
+    .chart-panel {
+      position: sticky;
+      top: env(safe-area-inset-top);
+      z-index: 20;
+      background: var(--bg);
+      padding-top: 4px;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .chart-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .seg {
+      flex: 1;
+      display: flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      box-shadow: var(--shadow);
+    }
     .seg button {
-      flex: 1; background: transparent; border: none; color: var(--muted);
-      padding: 7px 2px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 2px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .seg button.active { background: var(--accent); color: #0f172a; }
-    #chart { width: 100%; height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
-    .badge { padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
-    .b-long { background: rgba(16,185,129,0.2); color: #34d399; }
-    .b-wait { background: rgba(245,158,11,0.2); color: #fbbf24; }
-    .b-short { background: rgba(239,68,68,0.2); color: #f87171; }
-    .btn { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 7px 11px; border-radius: 8px; font-size: 0.82rem; cursor: pointer; }
-    .btn-primary { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; padding: 20px; overflow-y: auto; }
+    .seg button.active { background: var(--accent); color: var(--accent-ink); }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 1.05rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+
+    #chart {
+      width: 100%;
+      height: clamp(340px, 58vh, 680px);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      box-shadow: var(--shadow);
+    }
+    .chart-panel.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      height: 100dvh;
+      width: 100vw;
+      margin: 0;
+      padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    .chart-panel.is-fullscreen #chart {
+      flex: 1;
+      min-height: 0;
+      height: auto;
+      border-radius: 10px;
+    }
+
+    @media (max-width: 600px) {
+      #chart { height: clamp(300px, 52vh, 480px); }
+      .topbar { align-items: flex-start; }
+      .btn-label-hide-sm { display: none; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .b-long { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+    .b-wait { background: var(--yellow-bg); color: var(--yellow-text); border-color: var(--yellow-border); }
+    .b-short { background: var(--red-bg); color: var(--red-text); border-color: var(--red-border); }
+    .b-info { background: var(--input-bg); color: var(--text); border-color: var(--border); }
+
+    .btn {
+      background: var(--card-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-win { color: var(--green-text); border-color: var(--green-border); }
+    .btn-loss { color: var(--red-text); border-color: var(--red-border); }
+    .text-win { color: var(--green-text); }
+    .text-loss { color: var(--red-text); }
+    .text-warn { color: var(--yellow-text); }
+
+    /* Replay Card Redesign */
+    .replay-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .replay-scrubber {
+      margin: 8px 0 10px;
+    }
+    .replay-scrubber input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+    .replay-range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .replay-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .replay-controls .date-wrap {
+      flex: 1 1 150px;
+      min-width: 140px;
+    }
+    .replay-controls .transport {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .replay-controls .speed-sel {
+      width: auto;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+      min-width: 72px;
+    }
+    .replay-notice {
+      font-size: 0.78rem;
+      color: var(--yellow-text);
+      background: var(--yellow-bg);
+      border: 1px solid var(--yellow-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      display: none;
+    }
+    .replay-notice.show { display: block; }
+    .replay-pills {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .r-pill {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .r-pill-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .r-pill-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .replay-outcome {
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .replay-outcome.is-win { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); }
+    .replay-outcome.is-loss { background: var(--red-bg); border-color: var(--red-border); color: var(--red-text); }
+    .replay-outcome.is-live { color: var(--text); }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--modal-backdrop);
+      z-index: 1100;
+      padding: 20px;
+      overflow-y: auto;
+    }
     .modal.open { display: flex; align-items: center; justify-content: center; }
-    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; }
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: var(--shadow);
+    }
     .field { margin-bottom: 8px; }
     .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 3px; }
-    .field input { width: 100%; padding: 7px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
-    .opp-pill { display: inline-block; margin: 3px 4px 0 0; padding: 4px 8px; border-radius: 8px; font-size: 0.78rem; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
+    .opp-pill {
+      display: inline-block;
+      margin: 3px 4px 0 0;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--opp-text);
+      font-weight: 600;
+    }
+    .log-item {
+      background: var(--input-bg);
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+    }
+    .log-item.win { border-left-color: var(--green); }
+    .log-item.loss { border-left-color: var(--red); }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div>
-      <h1>🌐 Multi-Asset Lab</h1>
-      <div class="sub" id="updatedAt">載入中...</div>
-    </div>
-    <button class="btn" onclick="openModal()">⚙️ 本機資金設定</button>
-  </div>
-
-  <div class="sel-row">
-    <select id="catSelect" onchange="onCategoryChange()"></select>
-    <select id="symSelect" onchange="renderCurrent()"></select>
-  </div>
-
-  <div style="position:sticky;top:env(safe-area-inset-top);z-index:20;background:var(--bg);padding-top:4px;padding-bottom:4px;">
-    <div class="seg">
-      <button id="btn-15m" onclick="selectTF('15m')">15m</button>
-      <button id="btn-30m" onclick="selectTF('30m')">30m</button>
-      <button id="btn-1H" onclick="selectTF('1H')">1H</button>
-      <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
-      <button id="btn-1D" onclick="selectTF('1D')">1D</button>
-    </div>
-
-    <div id="chart"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-hdr">
-      <div><b id="tfTitle">4H 策略判斷</b> <span id="verdictBadge" class="badge b-wait">WAIT</span></div>
-      <div class="sub">大週期主方向 (1D/4H): <b id="macroDir">-</b></div>
-    </div>
-    <div class="sub" id="scoutInfo">-</div>
-    <div style="margin-top:6px;font-size:0.88rem;" id="reasonText">-</div>
-    <div class="sub" style="margin-top:6px;" id="levelsText">-</div>
-  </div>
-
-  <div class="card">
-    <div class="card-hdr"><b>⏪ 歷史回放與模擬下單 (Time-Travel Replay)</b></div>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-      <input type="date" id="replayDate" onchange="setReplayDate()" style="flex:1;padding:7px;border-radius:8px;border:1px solid var(--border);background:#0f172a;color:var(--text);" />
-      <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶️ Play</button>
-      <button class="btn" onclick="stepReplay()">⏭ +1棒</button>
-      <button class="btn" onclick="resetReplay()">↺ 重設</button>
-    </div>
-    <div id="replayProposal" class="sub" style="font-size:0.84rem;">選擇日期即可回到當日 K 線，查看 AI 建議入場位、止蝕與止賺位。</div>
-    <div id="replayOutcome" style="margin-top:6px;font-size:0.86rem;font-weight:700;"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-hdr"><b>📡 今日機會雷達摘要（5 大市場）</b></div>
-    <div id="oppRadar" class="sub">掃描中...</div>
-  </div>
-
-  <div class="card">
-    <div class="card-hdr">
-      <b>💰 本機倉位試算（HKD）</b>
-      <span class="sub" id="modeTag">模擬示範模式 (Demo)</span>
-    </div>
-    <div style="font-size:0.88rem;" id="capitalSummary">-</div>
-  </div>
-
-  <div class="card">
-    <div class="card-hdr"><b>🧪 策略模擬器（使用當前標的真實 K 線）</b></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-      <div class="field" style="margin:0;"><label>起始本金 (HKD)</label><input type="number" id="simCap" value="1000000" step="10000" /></div>
-      <div class="field" style="margin:0;"><label>單筆風險 (%)</label><input type="number" id="simRisk" value="1.0" step="0.1" /></div>
-      <div class="field" style="margin:0;"><label>最低盈虧比 (R:R)</label><input type="number" id="simRR" value="2.0" step="0.5" /></div>
-      <div class="field" style="margin:0;"><label>模擬天數 (日)</label><input type="number" id="simDays" value="10" min="1" max="365" /></div>
-      <div class="field" style="margin:0;grid-column:1 / -1;"><label>開始日期</label><input type="date" id="simStart" /></div>
-    </div>
-    <button class="btn btn-primary" style="width:100%;" onclick="runMobileSim()">▶️ 執行模擬</button>
-    <div id="simResult" class="sub" style="margin-top:8px;font-size:0.86rem;">設定參數後按「執行模擬」查看結果。</div>
-    <div id="tradeLogWrap" style="margin-top:10px;display:none;">
-      <div class="card-hdr"><b>📋 逐筆交易明細 (Trade Log)</b></div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button class="btn" onclick="filterLog('ALL')">全部</button>
-        <button class="btn" onclick="filterLog('WIN')" style="color:#34d399;">✅ 只看賺錢</button>
-        <button class="btn" onclick="filterLog('LOSS')" style="color:#f87171;">❌ 只看蝕錢</button>
+  <div class="app-shell">
+    <div class="topbar">
+      <div>
+        <h1>🌐 Multi-Asset Lab</h1>
+        <div class="sub" id="updatedAt">載入中...</div>
       </div>
-      <div id="tradeLogList" style="max-height:260px;overflow-y:auto;"></div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="切換淺色／深色主題" aria-label="切換淺色／深色主題">☀️</button>
+        <button class="btn" onclick="openModal()" aria-label="本機資金設定">⚙️ <span class="btn-label-hide-sm">本機資金設定</span></button>
+      </div>
+    </div>
+
+    <div class="sel-row">
+      <select id="catSelect" onchange="onCategoryChange()"></select>
+      <select id="symSelect" onchange="onSymbolChange()"></select>
+    </div>
+
+    <div class="chart-panel" id="chartPanel">
+      <div class="chart-toolbar">
+        <div class="seg">
+          <button id="btn-15m" onclick="selectTF('15m')">15m</button>
+          <button id="btn-30m" onclick="selectTF('30m')">30m</button>
+          <button id="btn-1H" onclick="selectTF('1H')">1H</button>
+          <button id="btn-4H" class="active" onclick="selectTF('4H')">4H</button>
+          <button id="btn-1D" onclick="selectTF('1D')">1D</button>
+        </div>
+        <button class="icon-btn" id="fsToggleBtn" onclick="toggleChartFullscreen()" title="全螢幕圖表 (Esc 退出)" aria-label="全螢幕圖表">⛶</button>
+      </div>
+      <div id="chart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div><b id="tfTitle">4H 策略判斷</b> <span id="verdictBadge" class="badge b-wait">WAIT</span></div>
+        <div class="sub">大週期主方向 (1D/4H): <b id="macroDir">-</b></div>
+      </div>
+      <div class="sub" id="scoutInfo">-</div>
+      <div style="margin-top:6px;font-size:0.88rem;" id="reasonText">-</div>
+      <div class="sub" style="margin-top:6px;" id="levelsText">-</div>
+    </div>
+
+    <div class="card" id="replayCard">
+      <div class="card-hdr">
+        <div>
+          <b>⏪ 歷史回放與模擬下單</b>
+          <span class="badge b-wait" id="replayStatusBadge">待機</span>
+        </div>
+        <div class="replay-meta">
+          <span class="badge b-info" id="replayBarDate">—</span>
+          <span class="sub" id="replayProgress">Bar 0 / 0</span>
+        </div>
+      </div>
+
+      <div class="replay-scrubber">
+        <input type="range" id="replaySlider" min="0" max="0" value="0" step="1" oninput="onReplayScrub(this.value)" aria-label="歷史回放進度條" />
+        <div class="replay-range-labels">
+          <span id="replayMinDate">—</span>
+          <span id="replayMaxDate">—</span>
+        </div>
+      </div>
+
+      <div class="replay-controls">
+        <div class="date-wrap">
+          <input type="date" id="replayDate" onchange="setReplayDate()" aria-label="選擇回放日期" />
+        </div>
+        <div class="transport">
+          <button class="btn" id="stepBackBtn" onclick="stepReplayBack()" title="上一棒" aria-label="上一棒">⏮</button>
+          <button class="btn btn-primary" id="playBtn" onclick="togglePlay()" title="播放／暫停" aria-label="播放或暫停">▶ Play</button>
+          <button class="btn" id="stepFwdBtn" onclick="stepReplay()" title="下一棒" aria-label="下一棒">⏭</button>
+          <select id="replaySpeed" class="speed-sel" onchange="onReplaySpeedChange()" aria-label="回放速度">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <button class="btn" onclick="resetReplay()" title="重設回放" aria-label="重設回放">↺</button>
+        </div>
+      </div>
+
+      <div id="replayDateNotice" class="replay-notice"></div>
+
+      <div class="replay-pills">
+        <div class="r-pill">
+          <div class="r-pill-label">方向</div>
+          <div class="r-pill-val" id="rpDir">—</div>
+        </div>
+        <div class="r-pill">
+          <div class="r-pill-label">入場 / 現價</div>
+          <div class="r-pill-val" id="rpEntryCur">—</div>
+        </div>
+        <div class="r-pill">
+          <div class="r-pill-label">止蝕 SL / 止賺 TP</div>
+          <div class="r-pill-val" id="rpSlTp">—</div>
+        </div>
+        <div class="r-pill">
+          <div class="r-pill-label">浮動 R / 盈虧</div>
+          <div class="r-pill-val" id="rpPnl">—</div>
+        </div>
+        <div class="r-pill">
+          <div class="r-pill-label">持有天數</div>
+          <div class="r-pill-val" id="rpDays">—</div>
+        </div>
+      </div>
+
+      <div id="replayOutcome" class="replay-outcome">選擇日期或拖動進度條回到歷史 K 線，按 ▶ Play 模擬逐棒走勢。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><b>📡 今日機會雷達摘要（5 大市場）</b></div>
+      <div id="oppRadar" class="sub">掃描中...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <b>💰 本機倉位試算（HKD）</b>
+        <span class="sub" id="modeTag">模擬示範模式 (Demo)</span>
+      </div>
+      <div style="font-size:0.88rem;" id="capitalSummary">-</div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><b>🧪 策略模擬器（使用當前標的真實 K 線）</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div class="field" style="margin:0;"><label>起始本金 (HKD)</label><input type="number" id="simCap" value="1000000" step="10000" /></div>
+        <div class="field" style="margin:0;"><label>單筆風險 (%)</label><input type="number" id="simRisk" value="1.0" step="0.1" /></div>
+        <div class="field" style="margin:0;"><label>最低盈虧比 (R:R)</label><input type="number" id="simRR" value="2.0" step="0.5" /></div>
+        <div class="field" style="margin:0;"><label>模擬天數 (日)</label><input type="number" id="simDays" value="10" min="1" max="365" /></div>
+        <div class="field" style="margin:0;grid-column:1 / -1;"><label>開始日期</label><input type="date" id="simStart" /></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="runMobileSim()">▶️ 執行模擬</button>
+      <div id="simResult" class="sub" style="margin-top:8px;font-size:0.86rem;">設定參數後按「執行模擬」查看結果。</div>
+      <div id="tradeLogWrap" style="margin-top:10px;display:none;">
+        <div class="card-hdr"><b>📋 逐筆交易明細 (Trade Log)</b></div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="filterLog('ALL')">全部</button>
+          <button class="btn btn-win" onclick="filterLog('WIN')">✅ 只看賺錢</button>
+          <button class="btn btn-loss" onclick="filterLog('LOSS')">❌ 只看蝕錢</button>
+        </div>
+        <div id="tradeLogList" style="max-height:260px;overflow-y:auto;"></div>
+      </div>
     </div>
   </div>
 
@@ -148,7 +563,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         <button class="btn btn-primary" onclick="saveSettings()">儲存至本機</button>
         <button class="btn" onclick="exportBackup()">匯出 JSON</button>
-        <button class="btn" onclick="clearSettings()" style="color:#f87171;">清除本機數據</button>
+        <button class="btn btn-loss" onclick="clearSettings()">清除本機數據</button>
       </div>
     </div>
   </div>
@@ -158,18 +573,189 @@
 
   let allData = null, currentTF = '4H';
   let chart = null, candleSeries = null, emaSeries = null, priceLines = [];
+  let chartResizeObserver = null;
+  let replayIdx = -1, playTimer = null, replayTrade = null;
 
-  function initChart() {
-    chart = LightweightCharts.createChart(document.getElementById('chart'), {
-      layout: { background: { color: '#0f172a' }, textColor: '#94a3b8' },
-      grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
-      timeScale: { timeVisible: true, borderColor: '#334155' },
-      rightPriceScale: { borderColor: '#334155' }
-    });
-    candleSeries = chart.addCandlestickSeries({ upColor: '#10b981', downColor: '#ef4444', borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444' });
-    emaSeries = chart.addLineSeries({ color: '#fbbf24', lineWidth: 2, title: '20 EMA' });
+  /* ---------- HKT Date & Time Formatters ---------- */
+  const hktDatePartsFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  const hktDateTimePartsFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false
+  });
+
+  function getDateParts(fmt, ts) {
+    const ms = typeof ts === 'number' ? ts * 1000 : Date.now();
+    const map = {};
+    fmt.formatToParts(new Date(ms)).forEach(p => { map[p.type] = p.value; });
+    return map;
   }
 
+  function formatHKTDate(ts) {
+    if (ts && typeof ts === 'object' && ts.year) {
+      return `${ts.year}-${String(ts.month).padStart(2, '0')}-${String(ts.day).padStart(2, '0')}`;
+    }
+    const p = getDateParts(hktDatePartsFmt, ts);
+    return `${p.year}-${p.month}-${p.day}`;
+  }
+
+  function formatHKTDateTime(ts, includeYear = true) {
+    if (ts && typeof ts === 'object' && ts.year) {
+      return includeYear
+        ? `${ts.year}-${String(ts.month).padStart(2, '0')}-${String(ts.day).padStart(2, '0')}`
+        : `${String(ts.month).padStart(2, '0')}/${String(ts.day).padStart(2, '0')}`;
+    }
+    const p = getDateParts(hktDateTimePartsFmt, ts);
+    const hh = p.hour === '24' ? '00' : p.hour;
+    return includeYear ? `${p.year}-${p.month}-${p.day} ${hh}:${p.minute}` : `${p.month}/${p.day} ${hh}:${p.minute}`;
+  }
+
+  function formatChartTime(ts) {
+    return currentTF === '1D' ? formatHKTDate(ts) : formatHKTDateTime(ts, true);
+  }
+
+  function formatAxisTick(ts) {
+    return currentTF === '1D' ? formatHKTDate(ts) : formatHKTDateTime(ts, false);
+  }
+
+  /* ---------- Theme Helpers ---------- */
+  function getTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+
+  function readCssVar(name, fallback) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  }
+
+  function updateThemeToggleUI(theme) {
+    const btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.textContent = theme === 'light' ? '🌙' : '☀️';
+      btn.title = theme === 'light' ? '切換深色主題' : '切換淺色主題';
+      btn.setAttribute('aria-label', btn.title);
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#f1f5f9' : '#0f172a');
+  }
+
+  function applyChartTheme() {
+    if (!chart) return;
+    const bg = readCssVar('--bg', '#0f172a');
+    const muted = readCssVar('--muted', '#94a3b8');
+    const border = readCssVar('--border', '#334155');
+    const grid = readCssVar('--chart-grid', '#1e293b');
+    const green = readCssVar('--green', '#10b981');
+    const red = readCssVar('--red', '#ef4444');
+    const accent = readCssVar('--accent', '#fbbf24');
+
+    chart.applyOptions({
+      layout: { background: { color: bg }, textColor: muted },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: border },
+      timeScale: { borderColor: border, timeVisible: currentTF !== '1D', secondsVisible: false },
+      crosshair: {
+        vertLine: { color: muted, labelBackgroundColor: border },
+        horzLine: { color: muted, labelBackgroundColor: border }
+      }
+    });
+    if (candleSeries) {
+      candleSeries.applyOptions({ upColor: green, downColor: red, wickUpColor: green, wickDownColor: red });
+    }
+    if (emaSeries) {
+      emaSeries.applyOptions({ color: accent });
+    }
+  }
+
+  function toggleTheme() {
+    const next = getTheme() === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('xau_lab_theme', next); } catch (e) {}
+    updateThemeToggleUI(next);
+    applyChartTheme();
+  }
+
+  /* ---------- Fullscreen Chart ---------- */
+  function resizeChartToContainer() {
+    if (!chart) return;
+    const el = document.getElementById('chart');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      chart.resize(Math.floor(rect.width), Math.floor(rect.height));
+    }
+  }
+
+  function toggleChartFullscreen(forceState) {
+    const panel = document.getElementById('chartPanel');
+    const btn = document.getElementById('fsToggleBtn');
+    const next = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('is-fullscreen');
+    panel.classList.toggle('is-fullscreen', next);
+    document.body.style.overflow = next ? 'hidden' : '';
+    btn.textContent = next ? '✕' : '⛶';
+    btn.title = next ? '退出全螢幕 (Esc)' : '全螢幕圖表 (Esc 退出)';
+    btn.setAttribute('aria-label', btn.title);
+    requestAnimationFrame(() => {
+      resizeChartToContainer();
+      if (chart) chart.timeScale().fitContent();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const panel = document.getElementById('chartPanel');
+      if (panel && panel.classList.contains('is-fullscreen')) {
+        toggleChartFullscreen(false);
+      }
+    }
+  });
+
+  /* ---------- Chart Init ---------- */
+  function initChart() {
+    const container = document.getElementById('chart');
+    const bg = readCssVar('--bg', '#0f172a');
+    const muted = readCssVar('--muted', '#94a3b8');
+    const border = readCssVar('--border', '#334155');
+    const grid = readCssVar('--chart-grid', '#1e293b');
+    const green = readCssVar('--green', '#10b981');
+    const red = readCssVar('--red', '#ef4444');
+    const accent = readCssVar('--accent', '#fbbf24');
+
+    chart = LightweightCharts.createChart(container, {
+      autoSize: true,
+      layout: { background: { color: bg }, textColor: muted },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      localization: {
+        locale: 'zh-HK',
+        timeFormatter: (time) => formatChartTime(time)
+      },
+      timeScale: {
+        timeVisible: currentTF !== '1D',
+        secondsVisible: false,
+        borderColor: border,
+        tickMarkFormatter: (time) => formatAxisTick(time)
+      },
+      rightPriceScale: { borderColor: border },
+      crosshair: {
+        vertLine: { color: muted, labelBackgroundColor: border },
+        horzLine: { color: muted, labelBackgroundColor: border }
+      }
+    });
+    candleSeries = chart.addCandlestickSeries({
+      upColor: green, downColor: red, borderVisible: false, wickUpColor: green, wickDownColor: red
+    });
+    emaSeries = chart.addLineSeries({ color: accent, lineWidth: 2, title: '20 EMA' });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      chartResizeObserver = new ResizeObserver(() => resizeChartToContainer());
+      chartResizeObserver.observe(container);
+    }
+    window.addEventListener('resize', resizeChartToContainer);
+  }
+
+  /* ---------- Data & Selection ---------- */
   function populateCategories() {
     const catSel = document.getElementById('catSelect');
     catSel.innerHTML = '';
@@ -192,6 +778,12 @@
       opt.value = idx; opt.innerText = item.name;
       symSel.appendChild(opt);
     });
+    stopAndResetReplayState();
+    renderCurrent();
+  }
+
+  function onSymbolChange() {
+    stopAndResetReplayState();
     renderCurrent();
   }
 
@@ -204,20 +796,39 @@
   function selectTF(tf) {
     currentTF = tf;
     ['15m', '30m', '1H', '4H', '1D'].forEach(t => document.getElementById('btn-' + t).classList.toggle('active', t === tf));
+    stopAndResetReplayState();
     renderCurrent();
+  }
+
+  function clearPriceLines() {
+    priceLines.forEach(l => candleSeries.removePriceLine(l));
+    priceLines = [];
   }
 
   function renderCurrent() {
     const item = getActiveItem();
     if (!item || !item.timeframes[currentTF]) return;
     const d = item.timeframes[currentTF];
+
+    if (chart) {
+      chart.applyOptions({
+        timeScale: {
+          timeVisible: currentTF !== '1D',
+          secondsVisible: false,
+          tickMarkFormatter: (time) => formatAxisTick(time)
+        }
+      });
+    }
+
     candleSeries.setData(d.bars || []);
     emaSeries.setData(d.ema20 || []);
-    priceLines.forEach(l => candleSeries.removePriceLine(l));
-    priceLines = [];
-    if (d.resistance) priceLines.push(candleSeries.createPriceLine({ price: d.resistance, color: '#ef4444', lineWidth: 1, lineStyle: 2, title: '阻力' }));
-    if (d.support) priceLines.push(candleSeries.createPriceLine({ price: d.support, color: '#10b981', lineWidth: 1, lineStyle: 2, title: '支持' }));
-    if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: '#f59e0b', lineWidth: 1, lineStyle: 0, title: '失效位' }));
+    clearPriceLines();
+    const red = readCssVar('--red', '#ef4444');
+    const green = readCssVar('--green', '#10b981');
+    const yellow = readCssVar('--yellow', '#f59e0b');
+    if (d.resistance) priceLines.push(candleSeries.createPriceLine({ price: d.resistance, color: red, lineWidth: 1, lineStyle: 2, title: '阻力' }));
+    if (d.support) priceLines.push(candleSeries.createPriceLine({ price: d.support, color: green, lineWidth: 1, lineStyle: 2, title: '支持' }));
+    if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: yellow, lineWidth: 1, lineStyle: 0, title: '失效位' }));
     chart.timeScale().fitContent();
 
     const isSniper = (currentTF === '30m' || currentTF === '15m');
@@ -236,6 +847,7 @@
     document.getElementById('reasonText').innerText = d.reason;
     document.getElementById('levelsText').innerText = `支持：${d.support} ｜ 阻力：${d.resistance} ｜ 失效位：${d.invalidation}`;
     updateCapitalUI(d);
+    syncReplayBounds(d.bars || []);
   }
 
   function renderRadar() {
@@ -248,6 +860,7 @@
     el.innerHTML = opps.map(o => `<span class="opp-pill">${o.category}｜${o.symbol} (1D:${o.verdict_1d} / 4H:${o.verdict_4h})</span>`).join('');
   }
 
+  /* ---------- Local-First Capital Settings ---------- */
   function getLocalCap() {
     const raw = localStorage.getItem('xau_lab_cap');
     if (!raw) return { demo: true, cap: 100000, cash: 50000, risk: 1.0, floor: 20 };
@@ -293,15 +906,19 @@
     a.download = 'multi_asset_lab_backup.json'; a.click();
   }
 
+  /* ---------- Strategy Simulator ---------- */
   let simLogs = [];
   function filterLog(mode) {
     const list = document.getElementById('tradeLogList');
     const items = mode === 'ALL' ? simLogs : simLogs.filter(x => x.status === mode);
     if (items.length === 0) { list.innerHTML = '<div class="sub">無符合條件之交易紀錄。</div>'; return; }
     list.innerHTML = items.map(t => {
-      const col = t.status === 'WIN' ? '#34d399' : '#f87171';
-      return `<div style="border-left:4px solid ${col};background:#0f172a;padding:8px;border-radius:6px;margin-bottom:6px;font-size:0.8rem;">
-        <div style="display:flex;justify-content:space-between;"><b>${t.symbol} (${t.timeframe}) ${t.direction}</b><b style="color:${col};">${t.pnl_r>=0?'+':''}${t.pnl_r}R (HK$${Math.round(t.pnl_hkd_demo).toLocaleString()})</b></div>
+      const isWin = t.status === 'WIN';
+      return `<div class="log-item ${isWin ? 'win' : 'loss'}">
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <b>${t.symbol} (${t.timeframe}) ${t.direction}</b>
+          <b class="${isWin ? 'text-win' : 'text-loss'}">${t.pnl_r >= 0 ? '+' : ''}${t.pnl_r}R (HK$${Math.round(t.pnl_hkd_demo).toLocaleString()})</b>
+        </div>
         <div class="sub">${t.entry_price} → ${t.exit_price} ｜ ${t.playbook_source}</div>
         <div>進場：${t.entry_reason}</div>
         <div>離場：${t.exit_reason}</div>
@@ -360,98 +977,293 @@
     const wr = trades > 0 ? (wins / trades * 100.0).toFixed(1) : '0.0';
     document.getElementById('simResult').innerHTML =
       `標的：<b>${item.symbol} (${currentTF})</b> ｜ 總交易：<b>${trades} 筆</b> ｜ 勝率：<b>${wr}%</b><br>` +
-      `淨賺／蝕：<b style="color:${net>=0?'#34d399':'#f87171'};">HK$${Math.round(net).toLocaleString()} (${net>=0?'+':''}${retPct}%)</b><br>` +
+      `淨賺／蝕：<b class="${net >= 0 ? 'text-win' : 'text-loss'}">HK$${Math.round(net).toLocaleString()} (${net >= 0 ? '+' : ''}${retPct}%)</b><br>` +
       `期末本金：<b>HK$${Math.round(eq).toLocaleString()}</b> ｜ MDD：<b>${mdd.toFixed(2)}%</b>`;
     document.getElementById('tradeLogWrap').style.display = 'block';
     filterLog('ALL');
   }
 
-  let replayIdx = -1, playTimer = null, replayTrade = null;
+  /* ---------- Redesigned Strategy Replay ---------- */
+  function getPlayIntervalMs() {
+    const speed = parseFloat(document.getElementById('replaySpeed').value) || 1;
+    return Math.max(60, Math.round(400 / speed));
+  }
+
+  function stopPlayTimer() {
+    if (playTimer) {
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+    const playBtn = document.getElementById('playBtn');
+    if (playBtn) playBtn.textContent = '▶ Play';
+  }
+
+  function showReplayNotice(msg) {
+    const el = document.getElementById('replayDateNotice');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.add('show');
+    } else {
+      el.textContent = '';
+      el.classList.remove('show');
+    }
+  }
+
+  function setReplayStatus(label, cls) {
+    const el = document.getElementById('replayStatusBadge');
+    if (!el) return;
+    el.textContent = label;
+    el.className = 'badge ' + cls;
+  }
+
+  function syncReplayBounds(bars) {
+    const slider = document.getElementById('replaySlider');
+    const dateInput = document.getElementById('replayDate');
+    const minLbl = document.getElementById('replayMinDate');
+    const maxLbl = document.getElementById('replayMaxDate');
+    if (!bars || bars.length === 0) {
+      slider.min = 0; slider.max = 0; slider.value = 0;
+      dateInput.min = ''; dateInput.max = '';
+      minLbl.textContent = '—'; maxLbl.textContent = '—';
+      document.getElementById('replayProgress').textContent = 'Bar 0 / 0';
+      document.getElementById('replayBarDate').textContent = '—';
+      return;
+    }
+    const minDate = formatHKTDate(bars[0].time);
+    const maxDate = formatHKTDate(bars[bars.length - 1].time);
+    slider.min = 0;
+    slider.max = bars.length - 1;
+    if (replayIdx < 0) slider.value = bars.length - 1;
+    dateInput.min = minDate;
+    dateInput.max = maxDate;
+    minLbl.textContent = minDate;
+    maxLbl.textContent = maxDate;
+    document.getElementById('replayProgress').textContent = `Bar ${bars.length} / ${bars.length}`;
+    document.getElementById('replayBarDate').textContent = formatChartTime(bars[bars.length - 1].time);
+  }
+
+  function stopAndResetReplayState() {
+    stopPlayTimer();
+    replayTrade = null;
+    replayIdx = -1;
+    showReplayNotice('');
+    setReplayStatus('待機', 'b-wait');
+    document.getElementById('rpDir').textContent = '—';
+    document.getElementById('rpEntryCur').textContent = '—';
+    document.getElementById('rpSlTp').textContent = '—';
+    document.getElementById('rpPnl').textContent = '—';
+    document.getElementById('rpDays').textContent = '—';
+    const out = document.getElementById('replayOutcome');
+    out.className = 'replay-outcome';
+    out.textContent = '選擇日期或拖動進度條回到歷史 K 線，按 ▶ Play 模擬逐棒走勢。';
+  }
+
+  function buildReplayTrade(idx, d, bars) {
+    const entry = bars[idx].close;
+    const entryTime = bars[idx].time;
+    const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
+    const e20 = emaMap.get(entryTime) || entry;
+    const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
+    const dir = d.verdict === 'SHORT' ? 'SHORT' : 'LONG';
+    const sl = parseFloat((dir === 'LONG' ? entry - slDist : entry + slDist).toFixed(2));
+    const tp = parseFloat((dir === 'LONG' ? entry + 2.0 * slDist : entry - 2.0 * slDist).toFixed(2));
+    return { startIdx: idx, entry, entryTime, sl, tp, slDist, dir, done: false, exitReason: null, exitR: null };
+  }
+
+  function applyReplayChartAt(idx, d, bars) {
+    const sliceBars = bars.slice(0, idx + 1);
+    const cutoffTime = bars[idx].time;
+    const sliceEma = (d.ema20 || []).filter(p => p.time <= cutoffTime);
+    candleSeries.setData(sliceBars);
+    emaSeries.setData(sliceEma);
+    clearPriceLines();
+    if (replayTrade) {
+      priceLines = [
+        candleSeries.createPriceLine({ price: replayTrade.entry, color: readCssVar('--blue', '#38bdf8'), lineWidth: 1, lineStyle: 0, title: `入場 (${replayTrade.dir})` }),
+        candleSeries.createPriceLine({ price: replayTrade.sl, color: readCssVar('--red', '#ef4444'), lineWidth: 1, lineStyle: 2, title: '止蝕 SL' }),
+        candleSeries.createPriceLine({ price: replayTrade.tp, color: readCssVar('--green', '#10b981'), lineWidth: 1, lineStyle: 2, title: '止賺 TP (2R)' })
+      ];
+    }
+    chart.timeScale().fitContent();
+  }
+
+  function evaluateReplayReadout(idx, bars) {
+    const b = bars[idx];
+    const total = bars.length;
+    document.getElementById('replaySlider').value = idx;
+    document.getElementById('replayProgress').textContent = `Bar ${idx + 1} / ${total}`;
+    document.getElementById('replayBarDate').textContent = formatChartTime(b.time);
+    document.getElementById('replayDate').value = formatHKTDate(b.time);
+
+    if (!replayTrade) return;
+    const t = replayTrade;
+    const cfg = getLocalCap();
+    const riskHKD = cfg.cap * (cfg.risk / 100);
+    const daysHeld = Math.max(0, (b.time - t.entryTime) / 86400);
+    const isLong = t.dir === 'LONG';
+    const rawR = isLong ? (b.close - t.entry) / t.slDist : (t.entry - b.close) / t.slDist;
+
+    document.getElementById('rpDir').innerHTML = `<span class="badge ${isLong ? 'b-long' : 'b-short'}">${t.dir}</span>`;
+    document.getElementById('rpEntryCur').textContent = `${t.entry} / ${b.close}`;
+    document.getElementById('rpSlTp').textContent = `${t.sl} / ${t.tp}`;
+    document.getElementById('rpDays').textContent = `${daysHeld.toFixed(1)} 日`;
+
+    const out = document.getElementById('replayOutcome');
+    const pnlEl = document.getElementById('rpPnl');
+    const hitSL = idx > t.startIdx && (isLong ? b.low <= t.sl : b.high >= t.sl);
+    const hitTP = idx > t.startIdx && (isLong ? b.high >= t.tp : b.low <= t.tp);
+
+    if (hitSL) {
+      t.done = true;
+      const lossHKD = Math.round(-1.0 * riskHKD);
+      pnlEl.innerHTML = `<span class="text-loss">-1.00R (HK$${lossHKD.toLocaleString()})</span>`;
+      out.className = 'replay-outcome is-loss';
+      out.textContent = `❌ 第 ${idx - t.startIdx} 棒（${daysHeld.toFixed(1)} 日）觸及止蝕 SL (${t.sl})！虧損：-1.00R`;
+      setReplayStatus('已觸發止蝕', 'b-short');
+    } else if (hitTP) {
+      t.done = true;
+      const winHKD = Math.round(2.0 * riskHKD);
+      pnlEl.innerHTML = `<span class="text-win">+2.00R (+HK$${winHKD.toLocaleString()})</span>`;
+      out.className = 'replay-outcome is-win';
+      out.textContent = `✅ 第 ${idx - t.startIdx} 棒（${daysHeld.toFixed(1)} 日）觸及止賺 TP (${t.tp})！獲利：+2.00R`;
+      setReplayStatus('已觸發止賺', 'b-long');
+    } else {
+      t.done = false;
+      const rStr = `${rawR >= 0 ? '+' : ''}${rawR.toFixed(2)}R`;
+      const estHKD = Math.round(rawR * riskHKD);
+      pnlEl.innerHTML = `<span class="${rawR >= 0 ? 'text-win' : 'text-loss'}">${rStr} (${estHKD >= 0 ? '+' : ''}HK$${estHKD.toLocaleString()})</span>`;
+      out.className = 'replay-outcome is-live';
+      out.textContent = idx === t.startIdx
+        ? `📅 已定位至 ${formatChartTime(b.time)}（${t.dir} 入場 ${t.entry}），按 ▶ Play 或 ⏭ 觀看後續走勢。`
+        : `⏳ 回放中：第 ${idx - t.startIdx} 棒（${daysHeld.toFixed(1)} 日）｜ 浮動盈虧 ${rStr}`;
+      if (idx >= total - 1) {
+        setReplayStatus('已達最新', 'b-info');
+      } else {
+        setReplayStatus(playTimer ? '回放中' : '已暫停', 'b-wait');
+      }
+    }
+  }
+
+  function startReplayAtIndex(idx) {
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const d = item.timeframes[currentTF], bars = d.bars || [];
+    if (bars.length < 2) return;
+    const clamped = Math.max(0, Math.min(bars.length - 1, idx));
+    replayIdx = clamped;
+    replayTrade = buildReplayTrade(clamped, d, bars);
+    applyReplayChartAt(clamped, d, bars);
+    evaluateReplayReadout(clamped, bars);
+  }
 
   function setReplayDate() {
-    if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+    stopPlayTimer();
     const item = getActiveItem();
     if (!item || !item.timeframes[currentTF]) return;
     const d = item.timeframes[currentTF], bars = d.bars || [];
     const dateStr = document.getElementById('replayDate').value;
-    if (!dateStr || bars.length < 5) return;
-    const targetTs = Math.floor(new Date(dateStr + 'T23:59:59Z').getTime() / 1000);
-    let idx = bars.findIndex(b => b.time >= targetTs);
-    if (idx < 1) idx = Math.min(20, bars.length - 2);
-    replayIdx = idx;
-    const entry = bars[idx].close;
-    const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
-    const e20 = emaMap.get(bars[idx].time) || entry;
-    const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
-    const sl = parseFloat((entry - slDist).toFixed(2));
-    const tp = parseFloat((entry + 2.0 * slDist).toFixed(2));
-    replayTrade = { startIdx: idx, entry, sl, tp, slDist, done: false };
+    if (!dateStr || bars.length < 2) return;
 
-    candleSeries.setData(bars.slice(0, idx + 1));
-    emaSeries.setData((d.ema20 || []).filter(p => p.time <= bars[idx].time));
-    priceLines.forEach(l => candleSeries.removePriceLine(l));
-    priceLines = [
-      candleSeries.createPriceLine({ price: entry, color: '#38bdf8', lineWidth: 1, lineStyle: 0, title: '建議入場' }),
-      candleSeries.createPriceLine({ price: sl, color: '#ef4444', lineWidth: 1, lineStyle: 2, title: '止蝕 SL' }),
-      candleSeries.createPriceLine({ price: tp, color: '#10b981', lineWidth: 1, lineStyle: 2, title: '止賺 TP (2R)' })
-    ];
-    chart.timeScale().fitContent();
-    document.getElementById('replayProposal').innerHTML =
-      `📅 <b>${dateStr}</b> AI 建議：<b>LONG</b> ｜ 入場：<b>${entry}</b> ｜ 止蝕：<b>${sl}</b> ｜ 止賺：<b>${tp}</b>`;
-    document.getElementById('replayOutcome').innerText = '按 ▶️ Play 或 ⏭ +1棒 觀看後續走勢...';
+    const minDate = formatHKTDate(bars[0].time);
+    const maxDate = formatHKTDate(bars[bars.length - 1].time);
+    if (dateStr < minDate || dateStr > maxDate) {
+      showReplayNotice(`⚠️ 所選日期 ${dateStr} 超出目前資料範圍（${minDate} 至 ${maxDate}），請選擇範圍內日期。`);
+      return;
+    }
+    showReplayNotice('');
+
+    const targetTs = Math.floor(new Date(dateStr + 'T23:59:59+08:00').getTime() / 1000);
+    let idx = bars.findIndex(b => b.time >= targetTs);
+    if (idx < 0) idx = bars.length - 1;
+    startReplayAtIndex(idx);
+  }
+
+  function onReplayScrub(val) {
+    stopPlayTimer();
+    showReplayNotice('');
+    const idx = parseInt(val, 10);
+    if (Number.isNaN(idx)) return;
+    startReplayAtIndex(idx);
   }
 
   function stepReplay() {
     const item = getActiveItem();
-    if (!item || !item.timeframes[currentTF] || !replayTrade || replayTrade.done) return;
+    if (!item || !item.timeframes[currentTF]) return;
     const d = item.timeframes[currentTF], bars = d.bars || [];
-    if (replayIdx >= bars.length - 1) {
-      replayTrade.done = true;
-      if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+    if (bars.length < 2) return;
+    if (!replayTrade) {
+      startReplayAtIndex(Math.min(Math.floor(bars.length * 0.5), bars.length - 2));
+      return;
+    }
+    if (replayTrade.done || replayIdx >= bars.length - 1) {
+      stopPlayTimer();
       return;
     }
     replayIdx++;
     const b = bars[replayIdx];
     candleSeries.update(b);
-    const barsHeld = replayIdx - replayTrade.startIdx;
-    const daysHeld = (barsHeld * (currentTF === '1D' ? 1 : currentTF === '4H' ? 4/24 : currentTF === '1H' ? 1/24 : 0.02)).toFixed(1);
-    const cfg = getLocalCap();
-    const riskHKD = cfg.cap * (cfg.risk / 100);
-
-    if (b.low <= replayTrade.sl) {
-      replayTrade.done = true;
-      const lossHKD = Math.round(-1.0 * riskHKD);
-      document.getElementById('replayOutcome').innerHTML = `<span style="color:#f87171;">❌ 第 ${barsHeld} 棒（約 ${daysHeld} 日）打中止蝕！虧損：-1.00R (HK$${lossHKD.toLocaleString()})</span>`;
-    } else if (b.high >= replayTrade.tp) {
-      replayTrade.done = true;
-      const winHKD = Math.round(2.0 * riskHKD);
-      document.getElementById('replayOutcome').innerHTML = `<span style="color:#34d399;">✅ 第 ${barsHeld} 棒（約 ${daysHeld} 日）打中止賺！獲利：+2.00R (+HK$${winHKD.toLocaleString()})</span>`;
-    } else {
-      const curR = ((b.close - replayTrade.entry) / replayTrade.slDist).toFixed(2);
-      document.getElementById('replayOutcome').innerHTML = `⏳ 第 ${barsHeld} 棒（約 ${daysHeld} 日）｜ 浮動盈虧：<b>${curR >= 0 ? '+' : ''}${curR}R</b>`;
+    const emaPt = (d.ema20 || []).find(p => p.time === b.time);
+    if (emaPt) emaSeries.update(emaPt);
+    evaluateReplayReadout(replayIdx, bars);
+    if (replayTrade.done || replayIdx >= bars.length - 1) {
+      stopPlayTimer();
     }
-    if (replayTrade.done && playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
+  }
+
+  function stepReplayBack() {
+    stopPlayTimer();
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const d = item.timeframes[currentTF], bars = d.bars || [];
+    if (bars.length < 2 || replayIdx <= 0) return;
+    replayIdx--;
+    if (replayTrade && replayIdx < replayTrade.startIdx) {
+      replayTrade = buildReplayTrade(replayIdx, d, bars);
+    }
+    applyReplayChartAt(replayIdx, d, bars);
+    evaluateReplayReadout(replayIdx, bars);
+  }
+
+  function onReplaySpeedChange() {
+    if (playTimer) {
+      clearInterval(playTimer);
+      playTimer = setInterval(stepReplay, getPlayIntervalMs());
+    }
   }
 
   function togglePlay() {
     if (playTimer) {
-      clearInterval(playTimer); playTimer = null;
-      document.getElementById('playBtn').innerText = '▶️ Play';
+      stopPlayTimer();
+      if (replayTrade && !replayTrade.done) setReplayStatus('已暫停', 'b-wait');
       return;
     }
-    if (!replayTrade) setReplayDate();
-    document.getElementById('playBtn').innerText = '⏸ Pause';
-    playTimer = setInterval(stepReplay, 250);
+    const item = getActiveItem();
+    if (!item || !item.timeframes[currentTF]) return;
+    const bars = item.timeframes[currentTF].bars || [];
+    if (!replayTrade) {
+      const dateVal = document.getElementById('replayDate').value;
+      if (dateVal) {
+        setReplayDate();
+      } else {
+        startReplayAtIndex(Math.min(Math.floor(bars.length * 0.5), bars.length - 2));
+      }
+    }
+    if (!replayTrade || replayTrade.done || replayIdx >= bars.length - 1) return;
+    document.getElementById('playBtn').textContent = '⏸ Pause';
+    setReplayStatus('回放中', 'b-wait');
+    playTimer = setInterval(stepReplay, getPlayIntervalMs());
   }
 
   function resetReplay() {
-    if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').innerText = '▶️ Play'; }
-    replayTrade = null; replayIdx = -1;
-    document.getElementById('replayOutcome').innerText = '';
+    stopAndResetReplayState();
     renderCurrent();
   }
 
+  /* ---------- Bootstrap ---------- */
+  updateThemeToggleUI(getTheme());
   initChart();
+
   async function loadMarketData() {
     const urls = [
       './market_mtf_data.json?t=' + Date.now(),
@@ -480,7 +1292,7 @@
     })
     .catch(err => {
       document.getElementById('updatedAt').innerText = '載入失敗';
-      document.getElementById('chart').innerHTML = `<div style="padding:20px;color:#f87171;">❌ 無法載入 market_mtf_data.json：${err.message}</div>`;
+      document.getElementById('chart').innerHTML = `<div style="padding:20px;color:var(--red-text);">❌ 無法載入 market_mtf_data.json：${err.message}</div>`;
     });
 </script>
 </body>
