@@ -79,7 +79,7 @@ def fetch_with_fallback(symbol: str, fallback: str) -> pd.DataFrame:
 
     for tk in (symbol, fallback):
         for _ in range(2):
-            df = _clean(yf.download(tk, period="1y", interval="1d", auto_adjust=True, progress=False, timeout=8))
+            df = _clean(yf.download(tk, period="max", interval="1d", auto_adjust=True, progress=False, timeout=8))
             if len(df) >= 30:
                 if tk != symbol:
                     print(f"[WARN] {symbol} failed, used fallback {tk}")
@@ -89,11 +89,11 @@ def fetch_with_fallback(symbol: str, fallback: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_len: int = 100) -> pd.DataFrame:
+def _synth_from_df(src: pd.DataFrame, bars_per_unit: int, step_sec: int, target_len: int = 0) -> pd.DataFrame:
     if src is None or src.empty:
         return pd.DataFrame()
     rows = []
-    sub = src.tail(max(25, target_len // bars_per_unit + 2))
+    sub = src if target_len <= 0 else src.tail(max(25, target_len // bars_per_unit + 2))
     for idx, r in sub.iterrows():
         base_ts = int(idx.timestamp())
         o, h, l, c = float(r["Open"]), float(r["High"]), float(r["Low"]), float(r["Close"])
@@ -200,7 +200,7 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
             "wyckoff": "N/A", "setup": "NONE", "verdict": "WAIT", "reason": "數據不足",
             "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned, "data_source": data_source,
         }
-    sub = df.tail(240).copy()
+    sub = df.copy()
     c = sub["Close"]
     sma3, sma10 = c.rolling(3).mean(), c.rolling(10).mean()
     macd_line = sma3 - sma10
