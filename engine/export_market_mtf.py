@@ -172,19 +172,22 @@ def _generate_trade_log(df: pd.DataFrame, symbol: str, tf_name: str, pb_src: str
     return logs
 
 
-def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool = False, htf_aligned: bool = False) -> dict:
+def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool = False, htf_aligned: bool = False, data_source: str = "REAL") -> dict:
     pb_src = "Playbook V2.4（4H/1D 長中線核心）" if tf_name in ("1D", "4H", "1H") else "Playbook V1.1（30m/15m 短線狙擊觸發器）"
     if df is None or df.empty or len(df) < 25:
         return {
             "bars": [], "ema20": [], "support": 0.0, "resistance": 0.0, "invalidation": 0.0,
             "wyckoff": "N/A", "setup": "NONE", "verdict": "WAIT", "reason": "數據不足",
-            "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned,
+            "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned, "data_source": data_source,
         }
-    sub = df.tail(100).copy()
+    sub = df.tail(240).copy()
     c = sub["Close"]
     sma3, sma10 = c.rolling(3).mean(), c.rolling(10).mean()
-    macd_fast = float((sma3 - sma10).iloc[-1])
-    macd_slow = float((sma3 - sma10).rolling(16).mean().iloc[-1])
+    macd_line = sma3 - sma10
+    macd_sig = macd_line.rolling(16).mean()
+    sub["macd_hist_s"] = macd_line - macd_sig
+    macd_fast = float(macd_line.iloc[-1])
+    macd_slow = float(macd_sig.iloc[-1])
     macd_hist = macd_fast - macd_slow
 
     px = float(c.iloc[-1])
@@ -214,7 +217,15 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
         if any(np.isnan(v) for v in (o, h, l, cl)):
             continue
         seen_ts.add(ts)
-        bars.append({"time": ts, "open": round(o, dec), "high": round(h, dec), "low": round(l, dec), "close": round(cl, dec)})
+        a20 = float(row["ATR20"]) if ("ATR20" in row and not np.isnan(row["ATR20"])) else 0.0
+        a5 = float(row["ATR5"]) if ("ATR5" in row and not np.isnan(row["ATR5"])) else 0.0
+        e200 = float(row["EMA200"]) if ("EMA200" in row and not np.isnan(row["EMA200"])) else 0.0
+        mh = float(row["macd_hist_s"]) if not np.isnan(row["macd_hist_s"]) else 0.0
+        bars.append({
+            "time": ts, "open": round(o, dec), "high": round(h, dec), "low": round(l, dec), "close": round(cl, dec),
+            "atr20": round(a20, dec), "ema200": round(e200, dec), "macd_hist": round(mh, dec),
+            "comp": bool(a5 < a20) if (a5 > 0 and a20 > 0) else False,
+        })
         e20 = float(row["EMA20"])
         if not np.isnan(e20):
             ema_pts.append({"time": ts, "value": round(e20, dec)})
@@ -222,7 +233,8 @@ def _tf_payload(df: pd.DataFrame, tf_name: str, macro_dir: str, is_crypto: bool 
     return {
         "bars": bars, "ema20": ema_pts, "support": sup, "resistance": res, "invalidation": inv,
         "macd_hist": round(macd_hist, dec), "wyckoff": wyckoff, "setup": setup, "verdict": verdict,
-        "reason": reason, "macro_direction": macro_dir, "playbook_source": pb_src, "htf_gr06_aligned": htf_aligned,
+        "reason": reason, "macro_direction": macro_dir, "playbook_source": pb_src,
+        "htf_gr06_aligned": htf_aligned, "data_source": data_source,
     }
 
 
@@ -241,10 +253,10 @@ def export_all_markets() -> dict:
                 continue
 
             df_1d = add_indicators(df_1d)
-            df_4h = _synth_from_df(df_1d, 4, 14400, 100)
-            df_1h = _synth_from_df(df_4h, 4, 3600, 100)
-            df_30m = _synth_from_df(df_1h, 2, 1800, 100)
-            df_15m = _synth_from_df(df_30m, 2, 900, 100)
+            df_4h = _synth_from_df(df_1d, 4, 14400, 240)
+            df_1h = _synth_from_df(df_4h, 4, 3600, 240)
+            df_30m = _synth_from_df(df_1h, 2, 1800, 240)
+            df_15m = _synth_from_df(df_30m, 2, 900, 240)
 
             px1d = float(df_1d["Close"].iloc[-1])
             dec = 4 if px1d < 10 else 2
@@ -259,11 +271,11 @@ def export_all_markets() -> dict:
             htf_aligned = bool(macro_dir == "BULLISH" and h4_comp)
 
             tfs = {
-                "15m": _tf_payload(df_15m, "15m", macro_dir, is_crypto, htf_aligned),
-                "30m": _tf_payload(df_30m, "30m", macro_dir, is_crypto, htf_aligned),
-                "1H": _tf_payload(df_1h, "1H", macro_dir, is_crypto, htf_aligned),
-                "4H": _tf_payload(df_4h, "4H", macro_dir, is_crypto, htf_aligned),
-                "1D": _tf_payload(df_1d, "1D", macro_dir, is_crypto, htf_aligned),
+                "15m": _tf_payload(df_15m, "15m", macro_dir, is_crypto, htf_aligned, "DEMO/SYNTHETIC"),
+                "30m": _tf_payload(df_30m, "30m", macro_dir, is_crypto, htf_aligned, "DEMO/SYNTHETIC"),
+                "1H": _tf_payload(df_1h, "1H", macro_dir, is_crypto, htf_aligned, "DEMO/SYNTHETIC"),
+                "4H": _tf_payload(df_4h, "4H", macro_dir, is_crypto, htf_aligned, "DEMO/SYNTHETIC"),
+                "1D": _tf_payload(df_1d, "1D", macro_dir, is_crypto, htf_aligned, "REAL"),
             }
             all_trade_logs.extend(_generate_trade_log(df_4h, sym, "4H", "Playbook V2.4", dec))
             if tfs["1D"]["verdict"] in ("LONG", "SHORT") or tfs["4H"]["verdict"] in ("LONG", "SHORT"):

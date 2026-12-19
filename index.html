@@ -1188,9 +1188,16 @@
   function closeActiveTrade(exitPrice, exitTime, exitReason, remWeight) {
     const t = replayTrade;
     if (!t) return;
+    const isSniper = (currentTF === '30m' || currentTF === '15m');
     const riskPct = (parseFloat(document.getElementById('simRisk').value) || 1.0) / 100.0;
     const rawR = t.dir === 'LONG' ? (exitPrice - t.entry) / t.slDist : (t.entry - exitPrice) / t.slDist;
-    const totalR = (t.realizedR || 0) + remWeight * rawR;
+    const costPct = isSniper ? 0.03 : 0.08;
+    const holdDays = Math.max(1 / 24, (exitTime - t.entryTime) / 86400);
+    const carryPct = (5.0 / 365.0) * holdDays;
+    const oneRPct = (t.slDist / t.entry) * 100.0;
+    const frictionR = oneRPct > 0 ? (costPct + carryPct) / oneRPct : 0;
+
+    const totalR = (t.realizedR || 0) + remWeight * rawR - frictionR;
     const pnlHKD = replayEq * riskPct * totalR;
     replayEq += pnlHKD;
     if (replayEq > replayPeak) replayPeak = replayEq;
@@ -1204,14 +1211,14 @@
       symbol: item.symbol,
       timeframe: currentTF,
       direction: t.dir,
-      playbook_source: d.playbook_source || (currentTF === '30m' || currentTF === '15m' ? 'Playbook V1.1' : 'Playbook V2.4'),
+      playbook_source: d.playbook_source || (isSniper ? 'Playbook V1.1' : 'Playbook V2.4'),
       entry_price: parseFloat(t.entry.toFixed(2)),
       exit_price: parseFloat(exitPrice.toFixed(2)),
       pnl_r: parseFloat(totalR.toFixed(2)),
       pnl_hkd_demo: pnlHKD,
       status: totalR >= 0 ? 'WIN' : 'LOSS',
       entry_reason: t.entryReason,
-      exit_reason: exitReason
+      exit_reason: `${exitReason}（已扣摩擦 -${frictionR.toFixed(2)}R）`
     });
     addMarker(exitTime, 'aboveBar', totalR >= 0 ? '#10b981' : '#ef4444', 'arrowDown', totalR >= 0 ? `TP ${totalR.toFixed(1)}R` : `SL ${totalR.toFixed(1)}R`);
     replayTrade = null;
@@ -1282,9 +1289,10 @@
 
   function processBarStep(idx, d, bars) {
     const b = bars[idx];
+    const prev = idx > 0 ? bars[idx - 1] : b;
     const isSniper = (currentTF === '30m' || currentTF === '15m');
     const beTriggerR = isSniper ? 1.5 : 2.0;
-    const rrTarget = parseFloat(document.getElementById('simRR').value) || (isSniper ? 3.0 : 3.0);
+    const rrTarget = parseFloat(document.getElementById('simRR').value) || 3.0;
 
     document.getElementById('replaySlider').value = idx;
     document.getElementById('replayProgress').textContent = `Bar ${idx + 1} / ${bars.length}`;
@@ -1317,7 +1325,12 @@
         t.sl = t.entry;
         addMarker(b.time, 'aboveBar', '#f59e0b', 'circle', `BE +${beTriggerR}R`);
         applyReplayChartAt(idx, d, bars);
-        document.getElementById('replayOutcome').textContent = `◆ ${formatChartTime(b.time)}：達 +${beTriggerR}R 自動平半倉並移至保本 BE`;
+        if (b.high >= t.tp) {
+          closeActiveTrade(t.tp, b.time, `同棒達 BE 後直達 TP (${t.tp})`, 0.5);
+          document.getElementById('replayOutcome').textContent = `✅ ${formatChartTime(b.time)}：達 BE 並直達 TP (${t.tp})！`;
+        } else {
+          document.getElementById('replayOutcome').textContent = `◆ ${formatChartTime(b.time)}：達 +${beTriggerR}R 自動平半倉並移至保本 BE`;
+        }
       } else if (b.high >= t.tp) {
         closeActiveTrade(t.tp, b.time, `觸及止賺目標 TP (${t.tp})`, remWeight);
         document.getElementById('replayOutcome').textContent = `✅ ${formatChartTime(b.time)}：打中止賺 TP (${t.tp})！`;
@@ -1328,15 +1341,26 @@
       return;
     }
 
-    // No open trade -> check entry signal (Single-position rule)
+    // P2: Single-position rule with Playbook V2.4 / V1.1 gates evaluated on previous bar (Next Open entry)
     const emaMap = new Map((d.ema20 || []).map(p => [p.time, p.value]));
-    const e20 = emaMap.get(b.time);
-    if (e20 && b.close > e20 && b.close > b.open) {
-      const entry = b.close;
-      const slDist = Math.max(entry * 0.012, Math.abs(entry - e20) * 1.5);
+    const e20 = emaMap.get(prev.time);
+    const macdOk = (prev.macd_hist === undefined) ? true : (prev.macd_hist > 0);
+    const trendOk = (!prev.ema200 || prev.ema200 <= 0) ? true : (prev.close > prev.ema200);
+    const utcHour = new Date(b.time * 1000).getUTCHours();
+    const sessionOk = isSniper ? (utcHour >= 7 && utcHour < 19) : true;
+
+    if (e20 && prev.close > e20 && prev.close > prev.open && macdOk && trendOk && sessionOk) {
+      const entry = b.open;
+      const atr = (prev.atr20 && prev.atr20 > 0) ? prev.atr20 : entry * 0.01;
+      const slMult = isSniper ? 2.0 : 1.5;
+      const slDist = slMult * atr;
       const sl = entry - slDist;
       const tp = entry + rrTarget * slDist;
-      const reason = `${currentTF} 站穩 20 EMA (${e20.toFixed(2)}) 順勢陽線確認`;
+      const reason = `${currentTF} Next Open｜站穩 20 EMA (${e20.toFixed(2)})、ModMACD > 0` +
+        (prev.ema200 > 0 ? `、> 200 EMA` : '') +
+        (prev.comp ? `、波動壓縮` : '') +
+        (isSniper ? `、UTC ${utcHour}:00 窗口` : '') +
+        `（SL=${slMult}×ATR20）`;
       if (replayMode === 'MANUAL') {
         showManualPrompt(
           `✋ 偵測買入訊號（${currentTF} LONG）`,
@@ -1348,7 +1372,7 @@
         return;
       }
       openNewTrade(idx, entry, sl, tp, slDist, b.time, reason);
-      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：自動開倉 LONG @ ${entry.toFixed(2)}｜${reason}`;
+      document.getElementById('replayOutcome').textContent = `▲ ${formatChartTime(b.time)}：Next Open 自動開倉 LONG @ ${entry.toFixed(2)}｜${reason}`;
     }
   }
 
