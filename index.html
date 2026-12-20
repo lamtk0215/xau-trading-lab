@@ -14,7 +14,7 @@
     (function () {
       try {
         var saved = localStorage.getItem('xau_lab_theme');
-        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+        var theme = (saved === 'light' || saved === 'dark') ? saved : 'light';
         document.documentElement.setAttribute('data-theme', theme);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0f172a');
@@ -868,8 +868,10 @@
   async function ensureFullHistory(item) {
     if (!item || !item.data_file || item._fullLoaded || item._loading) return;
     item._loading = true;
+    const upd = document.getElementById('updatedAt');
     try {
-      const r = await fetch('./' + item.data_file + '?t=' + Date.now());
+      if (upd) upd.innerText = `⏳ 載入 ${item.symbol} 完整歷史中...`;
+      const r = await fetch('./' + item.data_file + '?t=' + Date.now(), { cache: 'no-store' });
       if (r.ok) {
         const full = await r.json();
         if (full && full.timeframes) {
@@ -877,6 +879,8 @@
           item._fullLoaded = true;
           const active = getActiveItem();
           if (active && active.symbol === item.symbol) {
+            const n1d = (full.timeframes['1D'] && full.timeframes['1D'].bars) ? full.timeframes['1D'].bars.length : 0;
+            if (upd) upd.innerText = `✅ 已載入 ${item.symbol} 完整歷史（1D 共 ${n1d.toLocaleString()} 日）`;
             renderCurrent();
           }
         }
