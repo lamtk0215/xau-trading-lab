@@ -727,9 +727,12 @@
     const red = readCssVar('--red', '#ef4444');
     const accent = readCssVar('--accent', '#fbbf24');
 
+    const isLight = getTheme() === 'light';
+    const chartBg = isLight ? '#ffffff' : '#0b1120';
+    const gridCol = isLight ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.08)';
     chart.applyOptions({
-      layout: { background: { color: bg }, textColor: muted },
-      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      layout: { background: { color: chartBg }, textColor: muted },
+      grid: { vertLines: { color: gridCol }, horzLines: { color: gridCol } },
       rightPriceScale: { borderColor: border },
       timeScale: { borderColor: border, timeVisible: currentTF !== '1D', secondsVisible: false },
       crosshair: {
@@ -1355,10 +1358,11 @@
     }
     clearPriceLines();
     if (replayTrade && !replayTrade.done) {
+      const rrDisp = (Math.abs(replayTrade.tp - replayTrade.entry) / Math.max(0.0001, replayTrade.slDist)).toFixed(1);
       priceLines = [
-        candleSeries.createPriceLine({ price: replayTrade.entry, color: readCssVar('--blue', '#38bdf8'), lineWidth: 1, lineStyle: 0, title: `入場 (${replayTrade.dir})` }),
-        candleSeries.createPriceLine({ price: replayTrade.sl, color: readCssVar('--red', '#ef4444'), lineWidth: 1, lineStyle: 2, title: replayTrade.partialDone ? '保本 BE' : '止蝕 SL' }),
-        candleSeries.createPriceLine({ price: replayTrade.tp, color: readCssVar('--green', '#10b981'), lineWidth: 1, lineStyle: 2, title: '止賺 TP' })
+        candleSeries.createPriceLine({ price: replayTrade.entry, color: '#2563eb', lineWidth: 2, lineStyle: 0, title: `入場 ${replayTrade.dir}` }),
+        candleSeries.createPriceLine({ price: replayTrade.sl, color: '#dc2626', lineWidth: 2, lineStyle: 2, title: replayTrade.partialDone ? 'BE 保本' : 'SL -1.0R' }),
+        candleSeries.createPriceLine({ price: replayTrade.tp, color: '#059669', lineWidth: 2, lineStyle: 2, title: `TP +${rrDisp}R` })
       ];
     }
     if (shouldFit) {
@@ -1478,7 +1482,13 @@
       entry_reason: t.entryReason,
       exit_reason: `${exitReason}（已扣摩擦 -${frictionR.toFixed(2)}R）｜反省：${diag.text}`
     });
-    addMarker(exitTime, 'aboveBar', totalR >= 0 ? '#10b981' : '#ef4444', 'arrowDown', totalR >= 0 ? `TP ${totalR.toFixed(1)}R` : `SL ${totalR.toFixed(1)}R`);
+    addMarker(
+      exitTime,
+      'aboveBar',
+      totalR >= 0 ? '#059669' : '#dc2626',
+      'arrowDown',
+      totalR >= 0 ? `+${totalR.toFixed(1)}R 止賺` : `${totalR.toFixed(1)}R 止蝕`
+    );
     replayTrade = null;
     clearPriceLines();
     updateKPIs();
@@ -1502,7 +1512,8 @@
       entryReason: entryReason || `${currentTF} 順勢確認`
     };
     const isPut = dir === 'BUY PUT';
-    addMarker(entryTime, isPut ? 'aboveBar' : 'belowBar', isPut ? '#ef4444' : '#10b981', isPut ? 'arrowDown' : 'arrowUp', `${isPut ? 'PUT' : 'BUY'} ${entry.toFixed(1)}`);
+    const shortReason = isPut ? 'PUT 跌破20EMA' : 'BUY 站穩20EMA';
+    addMarker(entryTime, isPut ? 'aboveBar' : 'belowBar', isPut ? '#dc2626' : '#059669', isPut ? 'arrowDown' : 'arrowUp', shortReason);
     showTradeReasonBanner(replayTrade, item.timeframes[currentTF].bars[idx]);
     applyReplayChartAt(idx, item.timeframes[currentTF], item.timeframes[currentTF].bars, false);
   }
