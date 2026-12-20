@@ -512,6 +512,7 @@
           <button class="btn btn-primary" id="miniPlayBtn" onclick="togglePlay()" style="padding:5px 9px;font-size:0.78rem;">▶ Play</button>
           <button class="btn" onclick="stepReplay()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">⏭</button>
           <button class="btn" onclick="resetReplay()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">↺</button>
+          <button class="btn" id="armPickBtn" onclick="toggleArmPick()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">🎯 選起點</button>
           <button class="btn" onclick="switchPage('settings')" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">⚙️ 策略</button>
         </div>
       </div>
@@ -841,13 +842,32 @@
     });
     emaSeries = chart.addLineSeries({ color: getTheme() === 'light' ? 'rgba(217, 119, 6, 0.48)' : 'rgba(251, 191, 36, 0.48)', lineWidth: 1, title: '20 EMA', lastValueVisible: false, priceLineVisible: false });
 
+    window.replayClickArm = false;
+    window.toggleArmPick = function () {
+      window.replayClickArm = !window.replayClickArm;
+      const b = document.getElementById('armPickBtn');
+      if (b) {
+        b.style.background = window.replayClickArm ? '#f59e0b' : 'rgba(255,255,255,0.12)';
+        b.style.color = window.replayClickArm ? '#0f172a' : '#fff';
+        b.textContent = window.replayClickArm ? '🎯 請點K棒' : '🎯 選起點';
+      }
+    };
+
     chart.subscribeClick((param) => {
+      if (!window.replayClickArm) return;
       if (!param || !param.time) return;
       const item = getActiveItem();
       const bars = item?.timeframes?.[currentTF]?.bars || [];
       if (bars.length < 2) return;
       const idx = bars.findIndex(b => b.time === param.time);
       if (idx < 0) return;
+      window.replayClickArm = false;
+      const b = document.getElementById('armPickBtn');
+      if (b) {
+        b.style.background = 'rgba(255,255,255,0.12)';
+        b.style.color = '#fff';
+        b.textContent = '🎯 選起點';
+      }
       stopPlayTimer();
       showReplayNotice('');
       startReplayAtIndex(idx);
