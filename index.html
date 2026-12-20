@@ -1363,13 +1363,15 @@
       if (cp) cp.style.display = 'none';
       if (sel) sel.style.display = 'none';
       if (rc) rc.style.display = 'block';
-      if (tl) tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (tl) tl.style.display = 'block';
       if (coach) coach.style.display = 'block';
     } else {
       setEl.style.display = 'none';
       if (cp) cp.style.display = 'block';
       if (sel) sel.style.display = 'grid';
       if (rc) rc.style.display = 'block';
+      if (tl) tl.style.display = 'none';
+      if (coach) coach.style.display = 'none';
       requestAnimationFrame(() => { if (chart) chart.timeScale().fitContent(); });
     }
   }
