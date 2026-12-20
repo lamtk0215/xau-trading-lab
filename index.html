@@ -1003,7 +1003,14 @@
       });
     }
 
-    candleSeries.setData(d.bars || []);
+    const bars = d.bars || [];
+    const lastPx = bars.length ? Number(bars[bars.length - 1].close) : 100;
+    const isSmall = lastPx > 0 && lastPx < 10;
+    const pFmt = { type: 'price', precision: isSmall ? 4 : 2, minMove: isSmall ? 0.0001 : 0.01 };
+    candleSeries.applyOptions({ priceFormat: pFmt });
+    emaSeries.applyOptions({ priceFormat: pFmt });
+
+    candleSeries.setData(bars);
     emaSeries.setData(d.ema20 || []);
     clearPriceLines();
     const red = readCssVar('--red', '#ef4444');
@@ -1012,8 +1019,15 @@
     if (d.resistance) priceLines.push(candleSeries.createPriceLine({ price: d.resistance, color: red, lineWidth: 1, lineStyle: 2, title: '阻力' }));
     if (d.support) priceLines.push(candleSeries.createPriceLine({ price: d.support, color: green, lineWidth: 1, lineStyle: 2, title: '支持' }));
     if (d.invalidation) priceLines.push(candleSeries.createPriceLine({ price: d.invalidation, color: yellow, lineWidth: 1, lineStyle: 0, title: '失效位' }));
+    if (chart) {
+      chart.priceScale('right').applyOptions({ autoScale: true, mode: 0 });
+    }
     requestAnimationFrame(() => {
-      if (chart) chart.timeScale().fitContent();
+      if (chart) {
+        chart.priceScale('right').applyOptions({ autoScale: true });
+        chart.timeScale().fitContent();
+      }
+      if (typeof renderVolumeProfile === 'function') renderVolumeProfile();
     });
 
     const isSniper = (currentTF === '30m' || currentTF === '15m');
