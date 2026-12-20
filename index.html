@@ -1426,6 +1426,7 @@
   }
 
   function applyReplayChartAt(idx, d, bars, shouldFit = false) {
+    const savedRange = (!shouldFit && chart) ? chart.timeScale().getVisibleLogicalRange() : null;
     const sliceBars = bars.slice(0, idx + 1);
     const cutoffTime = bars[idx].time;
     const sliceEma = (d.ema20 || []).filter(p => p.time <= cutoffTime);
@@ -1445,10 +1446,10 @@
     }
     if (shouldFit) {
       chart.timeScale().fitContent();
-    } else if (sliceBars.length < 25) {
-      chart.timeScale().setVisibleLogicalRange({ from: Math.max(-2, sliceBars.length - 30), to: Math.max(25, sliceBars.length + 5) });
+    } else if (savedRange) {
+      // Lock the exact zoom/pan window the user set — do NOT jump or zoom!
+      chart.timeScale().setVisibleLogicalRange(savedRange);
     }
-    chart.priceScale('right').applyOptions({ autoScale: true });
     requestAnimationFrame(renderRROverlay);
   }
 
