@@ -871,8 +871,21 @@
     const upd = document.getElementById('updatedAt');
     try {
       if (upd) upd.innerText = `⏳ 載入 ${item.symbol} 完整歷史中...`;
-      const r = await fetch('./' + item.data_file + '?t=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const urls = [
+        './' + item.data_file,
+        'https://lamtk0215.github.io/xau-trading-lab/' + item.data_file
+      ];
+      let r = null, lastErr = null;
+      for (const u of urls) {
+        try {
+          const resp = await fetch(u);
+          if (resp.ok) { r = resp; break; }
+          lastErr = new Error(`HTTP ${resp.status}`);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!r) throw (lastErr || new Error('Load failed'));
       const full = await r.json();
       if (full && full.timeframes) {
         item.timeframes = full.timeframes;

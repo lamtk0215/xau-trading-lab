@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xau-lab-v25';
+const CACHE_NAME = 'xau-lab-v26';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon-192.png',
@@ -24,16 +24,18 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  const isNetworkFirst =
-    url.pathname.includes('/data/mtf/') ||
-    NETWORK_FIRST.some((p) => url.pathname.endsWith(p.replace('./', '')) || url.pathname === '/');
+  // Let browser handle large /data/mtf/*.json fetches directly (fixes iOS Safari "Load failed")
+  if (url.pathname.includes('/data/mtf/')) {
+    return;
+  }
+  const isNetworkFirst = NETWORK_FIRST.some((p) => url.pathname.endsWith(p.replace('./', '')) || url.pathname === '/');
   if (isNetworkFirst) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
           }
           return res;
         })
