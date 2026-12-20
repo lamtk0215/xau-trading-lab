@@ -507,12 +507,14 @@
       </div>
       <div style="position:relative;width:100%;">
         <div id="chart"></div>
+        <div id="vpOverlay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;"></div>
         <div id="rrOverlay" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5;"></div>
-        <div id="chartMiniControls" style="position:absolute;top:8px;left:8px;z-index:10;display:flex;gap:4px;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);padding:4px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);">
+        <div id="chartMiniControls" style="position:absolute;top:8px;left:8px;z-index:10;display:flex;gap:4px;background:rgba(10,25,47,0.78);backdrop-filter:blur(6px);padding:4px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);">
           <button class="btn btn-primary" id="miniPlayBtn" onclick="togglePlay()" style="padding:5px 9px;font-size:0.78rem;">▶ Play</button>
           <button class="btn" onclick="stepReplay()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">⏭</button>
           <button class="btn" onclick="resetReplay()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">↺</button>
           <button class="btn" id="armPickBtn" onclick="toggleArmPick()" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">🎯 選起點</button>
+          <button class="btn" id="vpToggleBtn" onclick="toggleVP()" style="padding:5px 8px;font-size:0.78rem;background:#065f46;color:#fff;border:none;">📊 VP</button>
           <button class="btn" onclick="switchPage('settings')" style="padding:5px 8px;font-size:0.78rem;background:rgba(255,255,255,0.12);color:#fff;border:none;">⚙️ 策略</button>
         </div>
       </div>
@@ -655,7 +657,17 @@
   </div>
 
 <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      try { reg.update(); } catch (_) {}
+    }).catch(() => {});
+  }
 
   let allData = null, currentTF = '4H';
   let chart = null, candleSeries = null, emaSeries = null, priceLines = [];
@@ -1425,6 +1437,80 @@
       `<div style="position:absolute;left:${left}px;top:${slTop}px;width:${width}px;height:${slH}px;background:rgba(239,68,68,0.20);border-bottom:2px solid #dc2626;display:flex;align-items:flex-end;justify-content:flex-end;padding:2px 6px;font-size:0.72rem;font-weight:700;color:#991b1b;">${t.partialDone ? 'BE 保本' : 'SL -1.0R'} (${Number(t.sl).toFixed(1)})</div>`;
   }
 
+  let showVP = true;
+  function toggleVP() {
+    showVP = !showVP;
+    const btn = document.getElementById('vpToggleBtn');
+    if (btn) btn.style.background = showVP ? '#065f46' : 'rgba(255,255,255,0.12)';
+    renderVolumeProfile();
+  }
+
+  function renderVolumeProfile() {
+    const ov = document.getElementById('vpOverlay');
+    if (!ov || !chart || !candleSeries) return;
+    if (!showVP) { ov.innerHTML = ''; return; }
+    const item = getActiveItem();
+    const barsAll = item?.timeframes?.[currentTF]?.bars || [];
+    const bars = (replayIdx >= 0 && replayIdx < barsAll.length) ? barsAll.slice(0, replayIdx + 1) : barsAll;
+    if (bars.length < 5) { ov.innerHTML = ''; return; }
+
+    const range = chart.timeScale().getVisibleLogicalRange();
+    const fromIdx = range ? Math.max(0, Math.floor(range.from)) : 0;
+    const toIdx = range ? Math.min(bars.length - 1, Math.ceil(range.to)) : bars.length - 1;
+    const vis = bars.slice(fromIdx, toIdx + 1);
+    if (vis.length < 2) { ov.innerHTML = ''; return; }
+
+    let minP = Infinity, maxP = -Infinity;
+    for (const b of vis) { if (b.low < minP) minP = b.low; if (b.high > maxP) maxP = b.high; }
+    if (!(maxP > minP)) { ov.innerHTML = ''; return; }
+
+    const buckets = 24;
+    const step = (maxP - minP) / buckets;
+    const upVol = new Array(buckets).fill(0);
+    const dnVol = new Array(buckets).fill(0);
+    for (const b of vis) {
+      const mid = (b.high + b.low + b.close) / 3;
+      const bi = Math.max(0, Math.min(buckets - 1, Math.floor((mid - minP) / step)));
+      const v = Math.max(1, Number(b.high - b.low)); // range-weighted activity proxy when volume omitted
+      if (b.close >= b.open) upVol[bi] += v; else dnVol[bi] += v;
+    }
+    const tot = upVol.map((u, i) => u + dnVol[i]);
+    const maxV = Math.max(...tot, 1);
+    const pocIdx = tot.indexOf(maxV);
+    const chartW = chart.timeScale().width();
+    const maxBarW = Math.min(110, chartW * 0.24);
+    const rightEdge = chartW - 62;
+
+    let html = '';
+    for (let i = 0; i < buckets; i++) {
+      const pLo = minP + i * step;
+      const pHi = pLo + step;
+      const y1 = candleSeries.priceToCoordinate(pHi);
+      const y2 = candleSeries.priceToCoordinate(pLo);
+      if (y1 === null || y2 === null) continue;
+      const top = Math.min(y1, y2);
+      const h = Math.max(1.5, Math.abs(y2 - y1) - 1);
+      const w = (tot[i] / maxV) * maxBarW;
+      const isPOC = i === pocIdx;
+      const upRatio = tot[i] > 0 ? upVol[i] / tot[i] : 0.5;
+      const wUp = w * upRatio;
+      const wDn = w - wUp;
+      const bgUp = isPOC ? 'rgba(6, 95, 70, 0.52)' : 'rgba(16, 185, 129, 0.22)';
+      const bgDn = isPOC ? 'rgba(15, 41, 66, 0.55)' : 'rgba(30, 58, 95, 0.20)';
+      html += `<div style="position:absolute;top:${top}px;left:${rightEdge - w}px;width:${wUp}px;height:${h}px;background:${bgUp};border-radius:1px 0 0 1px;"></div>`;
+      html += `<div style="position:absolute;top:${top}px;left:${rightEdge - wDn}px;width:${wDn}px;height:${h}px;background:${bgDn};border-radius:0 1px 1px 0;"></div>`;
+      if (isPOC) {
+        const pocPrice = (pLo + pHi) / 2;
+        const yPoc = candleSeries.priceToCoordinate(pocPrice);
+        if (yPoc !== null) {
+          html += `<div style="position:absolute;top:${yPoc}px;left:0;width:${rightEdge}px;border-top:1px dashed rgba(6,95,70,0.65);"></div>`;
+          html += `<div style="position:absolute;top:${yPoc - 15}px;left:${rightEdge - maxBarW - 44}px;font-size:0.65rem;font-weight:700;color:#065f46;background:rgba(255,255,255,0.8);padding:0 3px;border-radius:3px;">POC ${pocPrice.toFixed(1)}</div>`;
+        }
+      }
+    }
+    ov.innerHTML = html;
+  }
+
   function applyReplayChartAt(idx, d, bars, shouldFit = false) {
     const savedRange = (!shouldFit && chart) ? chart.timeScale().getVisibleLogicalRange() : null;
     const sliceBars = bars.slice(0, idx + 1);
@@ -1450,7 +1536,7 @@
       // Lock the exact zoom/pan window the user set — do NOT jump or zoom!
       chart.timeScale().setVisibleLogicalRange(savedRange);
     }
-    requestAnimationFrame(renderRROverlay);
+    requestAnimationFrame(() => { renderRROverlay(); renderVolumeProfile(); });
   }
 
   function addMarker(time, position, color, shape, text) {
