@@ -816,7 +816,7 @@
         borderColor: border,
         fixLeftEdge: false,
         fixRightEdge: false,
-        minBarSpacing: 2,
+        minBarSpacing: 0.05,
         barSpacing: 8,
         rightOffset: 2,
         tickMarkFormatter: (time) => formatAxisTick(time)
@@ -872,21 +872,20 @@
     try {
       if (upd) upd.innerText = `⏳ 載入 ${item.symbol} 完整歷史中...`;
       const r = await fetch('./' + item.data_file + '?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) {
-        const full = await r.json();
-        if (full && full.timeframes) {
-          item.timeframes = full.timeframes;
-          item._fullLoaded = true;
-          const active = getActiveItem();
-          if (active && active.symbol === item.symbol) {
-            const n1d = (full.timeframes['1D'] && full.timeframes['1D'].bars) ? full.timeframes['1D'].bars.length : 0;
-            if (upd) upd.innerText = `✅ 已載入 ${item.symbol} 完整歷史（1D 共 ${n1d.toLocaleString()} 日）`;
-            renderCurrent();
-          }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const full = await r.json();
+      if (full && full.timeframes) {
+        item.timeframes = full.timeframes;
+        item._fullLoaded = true;
+        const active = getActiveItem();
+        if (active && active.symbol === item.symbol) {
+          const n1d = (full.timeframes['1D'] && full.timeframes['1D'].bars) ? full.timeframes['1D'].bars.length : 0;
+          if (upd) upd.innerText = `✅ 已載入 ${item.symbol} 完整歷史（1D 共 ${n1d.toLocaleString()} 日）`;
+          renderCurrent();
         }
       }
-    } catch (_) {
-      // Fallback gracefully to embedded bars in market_mtf_data.json
+    } catch (e) {
+      if (upd) upd.innerText = `⚠️ 完整歷史載入失敗：${e.message || e}（目前顯示最近 120 棒）`;
     } finally {
       item._loading = false;
     }

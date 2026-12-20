@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xau-lab-v24';
+const CACHE_NAME = 'xau-lab-v25';
 const STATIC_ASSETS = [
   './manifest.json',
   './icon-192.png',
@@ -6,7 +6,7 @@ const STATIC_ASSETS = [
   './market_mtf_data.json',
   'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'
 ];
-const NETWORK_FIRST = ['./', './index.html', './market_mtf_data.json', './xau_mtf_data.json', 'data/mtf/'];
+const NETWORK_FIRST = ['./', './index.html', './market_mtf_data.json', './xau_mtf_data.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,7 +24,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  const isNetworkFirst = NETWORK_FIRST.some((p) => url.pathname.endsWith(p.replace('./', '')) || url.pathname === '/');
+  const isNetworkFirst =
+    url.pathname.includes('/data/mtf/') ||
+    NETWORK_FIRST.some((p) => url.pathname.endsWith(p.replace('./', '')) || url.pathname === '/');
   if (isNetworkFirst) {
     event.respondWith(
       fetch(event.request)
