@@ -862,6 +862,29 @@
     onCategoryChange();
   }
 
+  async function ensureFullHistory(item) {
+    if (!item || !item.data_file || item._fullLoaded || item._loading) return;
+    item._loading = true;
+    try {
+      const r = await fetch('./' + item.data_file + '?t=' + Date.now());
+      if (r.ok) {
+        const full = await r.json();
+        if (full && full.timeframes) {
+          item.timeframes = full.timeframes;
+          item._fullLoaded = true;
+          const active = getActiveItem();
+          if (active && active.symbol === item.symbol) {
+            renderCurrent();
+          }
+        }
+      }
+    } catch (_) {
+      // Fallback gracefully to embedded bars in market_mtf_data.json
+    } finally {
+      item._loading = false;
+    }
+  }
+
   function onCategoryChange() {
     const cat = document.getElementById('catSelect').value;
     const symSel = document.getElementById('symSelect');
@@ -873,11 +896,13 @@
     });
     stopAndResetReplayState();
     renderCurrent();
+    ensureFullHistory(getActiveItem());
   }
 
   function onSymbolChange() {
     stopAndResetReplayState();
     renderCurrent();
+    ensureFullHistory(getActiveItem());
   }
 
   function getActiveItem() {
