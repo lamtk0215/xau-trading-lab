@@ -25,15 +25,15 @@
   <style>
     :root,
     [data-theme="dark"] {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-elevated: #243247;
-      --input-bg: #0f172a;
-      --border: #334155;
+      --bg: #0a192f;
+      --card: #112240;
+      --card-elevated: #172a45;
+      --input-bg: #0a192f;
+      --border: #233554;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #fbbf24;
-      --accent-ink: #0f172a;
+      --accent: #059669;
+      --accent-ink: #ffffff;
       --green: #10b981;
       --green-text: #34d399;
       --green-bg: rgba(16, 185, 129, 0.16);
@@ -42,10 +42,10 @@
       --red-text: #f87171;
       --red-bg: rgba(239, 68, 68, 0.16);
       --red-border: rgba(239, 68, 68, 0.42);
-      --yellow: #f59e0b;
-      --yellow-text: #fbbf24;
-      --yellow-bg: rgba(245, 158, 11, 0.16);
-      --yellow-border: rgba(245, 158, 11, 0.42);
+      --yellow: #3b82f6;
+      --yellow-text: #93c5fd;
+      --yellow-bg: rgba(59, 130, 246, 0.16);
+      --yellow-border: rgba(59, 130, 246, 0.42);
       --blue: #38bdf8;
       --chart-grid: #1e293b;
       --modal-backdrop: rgba(2, 6, 23, 0.72);
@@ -54,14 +54,14 @@
     }
 
     [data-theme="light"] {
-      --bg: #f1f5f9;
+      --bg: #f4f7fa;
       --card: #ffffff;
       --card-elevated: #f8fafc;
       --input-bg: #f8fafc;
       --border: #cbd5e1;
-      --text: #0f172a;
+      --text: #0f2942;
       --muted: #475569;
-      --accent: #b45309;
+      --accent: #065f46;
       --accent-ink: #ffffff;
       --green: #059669;
       --green-text: #047857;
@@ -754,7 +754,7 @@
       candleSeries.applyOptions({ upColor: green, downColor: red, wickUpColor: green, wickDownColor: red });
     }
     if (emaSeries) {
-      emaSeries.applyOptions({ color: isLight ? 'rgba(217, 119, 6, 0.48)' : 'rgba(251, 191, 36, 0.48)', lineWidth: 1, lastValueVisible: false, priceLineVisible: false });
+      emaSeries.applyOptions({ color: isLight ? 'rgba(15, 41, 66, 0.55)' : 'rgba(96, 165, 250, 0.55)', lineWidth: 1, lastValueVisible: false, priceLineVisible: false });
     }
   }
 
@@ -840,7 +840,7 @@
     candleSeries = chart.addCandlestickSeries({
       upColor: green, downColor: red, borderVisible: false, wickUpColor: green, wickDownColor: red
     });
-    emaSeries = chart.addLineSeries({ color: getTheme() === 'light' ? 'rgba(217, 119, 6, 0.48)' : 'rgba(251, 191, 36, 0.48)', lineWidth: 1, title: '20 EMA', lastValueVisible: false, priceLineVisible: false });
+    emaSeries = chart.addLineSeries({ color: getTheme() === 'light' ? 'rgba(15, 41, 66, 0.55)' : 'rgba(96, 165, 250, 0.55)', lineWidth: 1, title: '20 EMA', lastValueVisible: false, priceLineVisible: false });
 
     window.replayClickArm = false;
     window.toggleArmPick = function () {
