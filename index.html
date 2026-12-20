@@ -602,6 +602,7 @@
         <div class="r-pill"><div class="r-pill-label">賺 / 蝕 單</div><div class="r-pill-val" id="kpiWL">0 / 0</div></div>
         <div class="r-pill"><div class="r-pill-label">勝率</div><div class="r-pill-val" id="kpiWR">0.0%</div></div>
         <div class="r-pill"><div class="r-pill-label">淨賺蝕 (HK$)</div><div class="r-pill-val" id="kpiNet">HK$0</div></div>
+        <div class="r-pill"><div class="r-pill-label">總回報 (%)</div><div class="r-pill-val" id="kpiRetPct">0.00%</div></div>
         <div class="r-pill"><div class="r-pill-label">MDD (%)</div><div class="r-pill-val" id="kpiMDD">0.00%</div></div>
       </div>
 
@@ -1218,10 +1219,13 @@
     const total = replayWins + replayLosses;
     const wr = total > 0 ? (replayWins / total * 100).toFixed(1) : '0.0';
     const net = replayEq - cap0;
+    const retPct = cap0 > 0 ? (net / cap0) * 100 : 0;
     document.getElementById('kpiTotal').textContent = String(total);
     document.getElementById('kpiWL').innerHTML = `<span class="text-win">${replayWins}</span> / <span class="text-loss">${replayLosses}</span>`;
     document.getElementById('kpiWR').textContent = `${wr}%`;
     document.getElementById('kpiNet').innerHTML = `<span class="${net >= 0 ? 'text-win' : 'text-loss'}">${net >= 0 ? '+' : ''}HK$${Math.round(net).toLocaleString()}</span>`;
+    const retEl = document.getElementById('kpiRetPct');
+    if (retEl) retEl.innerHTML = `<span class="${net >= 0 ? 'text-win' : 'text-loss'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}%</span>`;
     document.getElementById('kpiMDD').textContent = `${replayMDD.toFixed(2)}%`;
   }
 
